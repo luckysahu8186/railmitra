@@ -400,6 +400,15 @@ const addTiles = (map) => {
 };
 const pinIcon = (label, color, ring) => L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13],
   html: '<span class="map-pin' + (ring ? ' ring' : '') + '" style="--c:' + color + '">' + label + '</span>' });
+// Teardrop pins for the start, each change and the end of a journey, each
+// with a label card: what happens there, the station and the time.
+const PIN_GLYPH = {
+  start: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14M9 20l-2 2M15 20l2 2"/></svg>',
+  change: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>',
+  end: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>'
+};
+const stopPin = (kind) => L.divIcon({ className: "", iconSize: [34, 44], iconAnchor: [17, 42], html: '<span class="tear-pin ' + kind + '"><i>' + PIN_GLYPH[kind] + '</i></span>' });
+const tClock = (c) => c.time + (c.dayOffset ? ' <sup>+' + c.dayOffset + 'd</sup>' : '');
 // legs: [{label, halts: [{station, arr, dep}]}]
 async function drawMap(el, legs, coordsOf) {
   el.hidden = false; el.innerHTML = '<span class="live-hint">Loading map…</span>';
@@ -445,15 +454,22 @@ async function drawJourneyMap(rank) {
     const marks = leg.halts.slice(1, -1).map((h) => { const c = coordsOf(h.station); return c && L.circleMarker(c, { radius: 3, color, weight: 2, fillColor: "#fff", fillOpacity: 1 }).bindTooltip(esc(stations[h.station] || h.station) + (h.arr ? " · " + h.arr.time : "")).addTo(map); }).filter(Boolean);
     return { line, glow, marks, color, bounds: pts.length ? L.latLngBounds(pts) : null };
   });
-  // Numbered pins: 1 = start, then each change station, last = destination.
+  // Start, change and end pins with label cards.
+  const pins = [];
   route.path.forEach((code, k) => {
     const c = coordsOf(code); if (!c) return;
-    const lastPin = k === route.path.length - 1;
-    const color = LEG_COLORS[Math.min(k, route.legs.length - 1) % LEG_COLORS.length];
-    L.marker(c, { icon: pinIcon(lastPin ? "★" : String(k + 1), lastPin ? "#0f172a" : color, k === 0 || lastPin), zIndexOffset: 1000 })
-      .bindTooltip("<b>" + esc(stations[code] || code) + "</b>" + (k === 0 ? " · start" : lastPin ? " · destination" : " · change here"), { direction: "top", offset: [0, -12] }).addTo(map);
+    const last = k === route.path.length - 1, kind = k === 0 ? "start" : last ? "end" : "change";
+    const stn = esc(stations[code] || code);
+    const body = kind === "start" ? '<em>Start</em><b>' + stn + '</b><span>Departs ' + tClock(route.legs[0].dep) + '</span>'
+      : kind === "end" ? '<em>End</em><b>' + stn + '</b><span>Arrives ' + tClock(route.legs[route.legs.length - 1].arr) + '</span>'
+      : '<em>Change ' + k + '</em><b>' + stn + '</b><span>' + tClock(route.legs[k - 1].arr) + ' → ' + tClock(route.legs[k].dep) + ' · ' + esc(route.waits[k - 1].text) + ' wait</span>';
+    const m = L.marker(c, { icon: stopPin(kind), zIndexOffset: 1000 + k })
+      .bindTooltip(body, { permanent: true, direction: k % 2 ? "left" : "right", offset: [k % 2 ? -14 : 14, -24], className: "stop-tip " + kind, opacity: 1 }).addTo(map);
+    m.on("mouseover", () => m.getTooltip().getElement()?.classList.add("peek"));
+    m.on("mouseout", () => m.getTooltip().getElement()?.classList.remove("peek"));
+    pins[k] = m;
   });
-  journeyMaps.set(rank, { map, legs });
+  journeyMaps.set(rank, { map, legs, pins });
   const all = legs.filter((l) => l.bounds).map((l) => l.bounds);
   if (all.length) map.fitBounds(all.reduce((a, b) => a.extend(b), L.latLngBounds(all[0].getSouthWest(), all[0].getNorthEast())), { padding: [30, 30] });
   setMapLeg(rank, currentTicket(rank), false);
@@ -467,6 +483,8 @@ function setMapLeg(rank, i, animate = true) {
     l.marks.forEach((m) => m.setStyle({ opacity: on ? 1 : .3, fillOpacity: on ? 1 : .3 }));
     if (on) l.line.bringToFront();
   });
+  // Label only the two stations of the shown train; others on hover.
+  (jm.pins || []).forEach((m, k) => { const el = m && m.getTooltip().getElement(); if (el) el.classList.toggle("dim", k !== i && k !== i + 1); if (m) m.setZIndexOffset(k === i || k === i + 1 ? 2000 : 1000); });
   const b = jm.legs[i] && jm.legs[i].bounds;
   if (b) jm.map.flyToBounds(b, { padding: [40, 40], maxZoom: 10, duration: animate ? .8 : 0 });
 }
@@ -850,17 +868,25 @@ async function fillRouteTiles() {
       const r = await (await fetch("/api/search?" + new URLSearchParams({ from, to, date, maxChanges: 0, sortBy: "duration" }))).json();
       if (!r.count) { facts.innerHTML = '<span>Connections only</span>'; return; }
       const fastest = r.routes[0].durationText, fare = Math.min(...r.routes.map((x) => x.fareEstimate));
-      facts.innerHTML = '<span><b>' + r.count + '</b> direct</span><span>fastest <b>' + esc(fastest) + '</b></span><span>from <b>₹' + fare + '</b></span>';
+      facts.innerHTML = '<span><small>Direct</small><b>' + r.count + '</b></span><span><small>Fastest</small><b>' + esc(fastest) + '</b></span><span><small>From</small><b>₹' + fare + '</b></span>';
     } catch { facts.innerHTML = ""; }
   }));
 }
+// Times on the board in split-flap cells.
+const flap = (time) => '<span class="flap" aria-label="' + time + '">' + [...time].map((ch) => ch === ":" ? '<b>:</b>' : '<i>' + ch + '</i>').join("") + '</span>';
+function tickBoardClock() {
+  const el = $("boardClock"); if (!el) return;
+  el.textContent = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+}
+setInterval(tickBoardClock, 1000); tickBoardClock();
 const BOARD_TRAINS = ["22436", "12952", "12002", "12213", "22691", "12004"];
 async function fillBoard() {
   const rows = await Promise.all(BOARD_TRAINS.map((no) => fetch("/api/train/" + no).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
   $("boardRows").innerHTML = rows.filter(Boolean).map((t) => {
     const a = t.stops[0], b = t.stops[t.stops.length - 1];
     return '<a class="board-row" role="row" href="./?train=' + esc(t.no) + '"><span role="cell" class="b-no">' + esc(t.no) + '</span><span role="cell" class="b-name">' + esc(t.name) + '<small>' + esc(t.trainType) + '</small></span>' +
-      '<span role="cell" class="b-stn">' + esc(a.name) + '</span><span role="cell" class="b-stn">' + esc(b.name) + '</span><span role="cell" class="b-time">' + esc(a.dep.time) + '</span><span role="cell" class="b-dur">' + fmtMins(t.durationMin) + '</span></a>';
+      '<span role="cell" class="b-stn">' + esc(a.name) + '</span><span role="cell" class="b-stn">' + esc(b.name) + '</span><span role="cell" class="b-time">' + flap(a.dep.time) + '</span><span role="cell" class="b-dur">' + fmtMins(t.durationMin) + '</span>' +
+      '<span role="cell" class="b-runs">' + (t.days.length === 7 ? '<em class="daily">Daily</em>' : esc(daysText(t.days))) + '</span><span class="b-go" aria-hidden="true">→</span></a>';
   }).join("");
 }
 // Load once the sections are near the screen.
