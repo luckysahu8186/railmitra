@@ -92,7 +92,7 @@ function setupStationInput(id) {
   const render = () => {
     items = suggestStations(input.value); active = items.length ? 0 : -1;
     list.innerHTML = items.length
-      ? items.map((x) => '<li role="option" data-code="' + esc(x.code) + '"><span>' + esc(stations[x.code]) + '</span><small>' + esc(x.code) + '</small></li>').join("")
+      ? (input.value.trim() ? '' : '<li class="suggest-head" role="presentation">Popular stations</li>') + items.map((x) => '<li role="option" data-code="' + esc(x.code) + '"><span>' + esc(stations[x.code]) + '</span><small>' + esc(x.code) + '</small></li>').join("")
       : '<li class="none">No station matches "' + esc(input.value.trim()) + '"</li>';
     list.hidden = false; input.setAttribute("aria-expanded", "true"); highlight();
   };
@@ -142,7 +142,64 @@ function renderQuickDates() {
       '<small>' + top + '</small><b>' + d.getDate() + '</b><span>' + d.toLocaleDateString("en-IN", { month: "short" }) + '</span></button>';
   }).join("");
   document.querySelectorAll(".date-chip").forEach((b) => b.onclick = () => { $("date").value = b.dataset.date; renderQuickDates(); $("search").requestSubmit(); });
+  if (chosen) $("dateText").textContent = new Date(chosen + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
+
+// Calendar for the journey date (the browser's own picker can't be styled).
+// Past days are disabled; arrow keys move, Enter picks, Escape closes.
+const calState = { view: null };
+const MONTHS_FMT = { month: "long", year: "numeric" };
+function renderCal(focusIso) {
+  const today = isoDate(new Date()), chosen = $("date").value, view = calState.view;
+  const first = new Date(view.getFullYear(), view.getMonth(), 1, 12);
+  const lead = (first.getDay() + 6) % 7; // Monday first
+  const days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+  const atStart = isoDate(first).slice(0, 7) <= today.slice(0, 7);
+  let cells = "";
+  for (let i = 0; i < lead; i++) cells += '<span></span>';
+  for (let d = 1; d <= days; d++) {
+    const dt = new Date(view.getFullYear(), view.getMonth(), d, 12), iso = isoDate(dt);
+    const cls = ["cal-day", iso === chosen && "selected", iso === today && "today", (dt.getDay() === 0 || dt.getDay() === 6) && "weekend"].filter(Boolean).join(" ");
+    cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"' + (iso < today ? ' disabled' : '') + ' tabindex="' + (iso === (focusIso || chosen) ? 0 : -1) + '" aria-label="' + dt.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }) + '"' + (iso === chosen ? ' aria-pressed="true"' : '') + '>' + d + '</button>';
+  }
+  const tomorrow = isoDate(new Date(Date.now() + 864e5));
+  $("cal").innerHTML = '<div class="cal-head"><button type="button" class="cal-nav" data-cal-nav="-1" aria-label="Previous month"' + (atStart ? ' disabled' : '') + '>‹</button><b>' + first.toLocaleDateString("en-IN", MONTHS_FMT) + '</b><button type="button" class="cal-nav" data-cal-nav="1" aria-label="Next month">›</button></div>' +
+    '<div class="cal-week">' + ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => '<span>' + w + '</span>').join("") + '</div>' +
+    '<div class="cal-grid">' + cells + '</div>' +
+    '<div class="cal-foot"><button type="button" data-day="' + today + '">Today</button><button type="button" data-day="' + tomorrow + '">Tomorrow</button></div>';
+  if (focusIso) { const b = $("cal").querySelector('[data-day="' + focusIso + '"].cal-day'); if (b) b.focus(); }
+}
+function openCal() {
+  const chosen = $("date").value || isoDate(new Date());
+  const d = new Date(chosen + "T12:00:00"); calState.view = new Date(d.getFullYear(), d.getMonth(), 1, 12);
+  $("cal").hidden = false; $("dateBtn").setAttribute("aria-expanded", "true"); renderCal(chosen);
+}
+function closeCal(focusBtn) {
+  if ($("cal").hidden) return;
+  $("cal").hidden = true; $("dateBtn").setAttribute("aria-expanded", "false");
+  if (focusBtn) $("dateBtn").focus();
+}
+$("dateBtn").addEventListener("click", () => ($("cal").hidden ? openCal() : closeCal()));
+$("cal").addEventListener("click", (e) => {
+  const nav = e.target.closest("[data-cal-nav]");
+  if (nav) { calState.view = new Date(calState.view.getFullYear(), calState.view.getMonth() + Number(nav.dataset.calNav), 1, 12); renderCal(); return; }
+  const day = e.target.closest("[data-day]");
+  if (day && !day.disabled) {
+    $("date").value = day.dataset.day; renderQuickDates(); closeCal(true);
+    if (lastData && resolveStation($("from").value) && resolveStation($("to").value)) $("search").requestSubmit();
+  }
+});
+$("cal").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeCal(true); return; }
+  const cur = e.target.closest(".cal-day"); if (!cur) return;
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!step) return;
+  e.preventDefault();
+  const next = new Date(cur.dataset.day + "T12:00:00"); next.setDate(next.getDate() + step);
+  const iso = isoDate(next); if (iso < isoDate(new Date())) return;
+  if (next.getMonth() !== calState.view.getMonth()) calState.view = new Date(next.getFullYear(), next.getMonth(), 1, 12);
+  renderCal(iso);
+});
+document.addEventListener("mousedown", (e) => { if (!e.target.closest(".seg-date")) closeCal(); });
 
 $("swap").onclick = () => { const a = $("from").value; $("from").value = $("to").value; $("to").value = a; };
 $("advancedToggle").onclick = () => {
