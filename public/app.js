@@ -1009,18 +1009,17 @@ function mapFor(box) {
 }
 const refit = (box) => { const tk = box.closest(".tk-box"); if (tk) fitTicketHeight(Number(tk.dataset.rank)); };
 
-// Header strip: state, delay, time, refresh.
-function lvHead(kind, badge, sub, canRefresh) {
-  return '<div class="lv-head ' + kind + '"><div class="lv-state"><span class="lv-pill"><i></i>' + (kind === "live" ? "LIVE" : kind === "sched" ? "TIMETABLE" : "NOT RUNNING") + '</span>' +
-    '<b class="lv-delay">' + badge + '</b></div><div class="lv-side"><span>' + sub + '</span>' + (canRefresh ? '<button type="button" class="lv-refresh" data-live-status title="Refresh" aria-label="Refresh live status">' + REFRESH + '</button>' : '') + '</div></div>';
+// Live card pieces: top summary, station-to-station strip, route chart, footer.
+const delayChip = (m) => (m == null ? '' : m <= 0 ? '<span class="lv2-chip ok">On time</span>' : '<span class="lv2-chip ' + (m > 30 ? 'bad' : m > 5 ? 'mid' : 'ok') + '">+' + minsText(m) + '</span>');
+function lv2Top(tag, title, sub, eta) {
+  return '<div class="lv2-top"><div class="lv2-status"><span class="lv2-tag"><i></i>' + tag + '</span><h4>' + title + '</h4>' + (sub ? '<p>' + sub + '</p>' : '') + '</div>' +
+    (eta ? '<div class="lv2-eta"><small>Next stop</small><b>' + esc(eta.name) + '</b><span class="lv2-clock">' + eta.time + '</span><em>' + eta.note + '</em></div>' : '') + '</div>';
 }
-// Progress between two stations.
-function lvLeg(fromCode, fromName, fromTime, toCode, toName, toTime, progress, note) {
+function lv2Track(fromCode, toCode, progress) {
   const pct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
-  return '<div class="lv-leg"><div class="lv-end"><small>Left</small><b>' + esc(fromCode) + '</b><span>' + esc(fromName) + '</span><em>' + fromTime + '</em></div>' +
-    '<div class="lv-mid"><div class="lv-bar"><i style="width:' + pct + '%"></i><span style="left:' + pct + '%">' + TRAIN_ICON + '</span></div>' + (note ? '<p>' + note + '</p>' : '') + '</div>' +
-    '<div class="lv-end to"><small>Next</small><b>' + esc(toCode) + '</b><span>' + esc(toName) + '</span><em>' + toTime + '</em></div></div>';
+  return '<div class="lv2-track"><span class="stn-board">' + esc(fromCode) + '</span><div class="lv2-bar"><i style="width:' + pct + '%"></i><span style="left:' + pct + '%">' + TRAIN_ICON + '</span></div><span class="stn-board">' + esc(toCode) + '</span></div>';
 }
+const lv2Foot = (text, refresh) => '<div class="lv2-foot"><span>' + text + '</span>' + (refresh ? '<button type="button" class="lv2-refresh" data-live-status>' + REFRESH + 'Refresh</button>' : '') + '</div>';
 
 async function loadStatus(box, force) {
   if (!box || (box.dataset.loaded && !force)) return;
@@ -1037,16 +1036,16 @@ function renderSched(box, p) {
   const run = p && p.runs && p.runs[0];
   if (!p) { box.innerHTML = '<span class="live-err">Could not load the running status.</span>'; delete box.dataset.loaded; return refit(box); }
   if (!run) {
-    box.innerHTML = '<div class="lv-card">' + lvHead("off", "Not running now", "IST " + esc(p.now.time), false) +
-      (p.next ? '<p class="lv-next">Next departure from <b>' + esc(p.next.station.name) + '</b> on <b>' + istDay(p.next.date) + '</b> at <b>' + esc(p.next.time) + '</b></p>' : '') + '</div>';
+    box.innerHTML = '<div class="lv2 off">' + lv2Top("Not running", "Not running now", p.next ? 'Next departure ' + istDay(p.next.date) + ' at ' + esc(p.next.time) + ' from ' + esc(p.next.station.name) : '', null) +
+      lv2Foot("IST " + esc(p.now.time), false) + '</div>';
     return refit(box);
   }
-  const body = run.state === "at"
-    ? '<div class="lv-at">' + TRAIN_ICON + '<div><small>At station</small><b>' + esc(run.at.name) + ' <span class="stn-board">' + esc(run.at.code) + '</span></b><span>Departs ' + esc(run.at.dep.time) + '</span></div></div>'
-    : lvLeg(run.from.code, run.from.name, esc(run.from.dep.time), run.to.code, run.to.name, esc(run.to.arr.time), run.progress, minsText(run.minutesToNext) + ' to ' + esc(run.to.name));
-  box.innerHTML = '<div class="lv-card">' + lvHead("sched", "Running now", "IST " + esc(p.now.time), false) + body +
-    '<p class="lv-foot">' + (liveCfg.status ? 'Live data unavailable, showing the timetable position.' : 'Timetable position · started ' + istDay(run.startDate)) + '</p></div>';
-  box._pos = { lat: run.lat, lng: run.lng, label: "<em>Timetable</em><b>" + (run.state === "at" ? esc(run.at.name) : esc(run.from.code) + " → " + esc(run.to.code)) + "</b>" };
+  const at = run.state === "at";
+  const eta = at ? { name: run.at.name, time: esc(run.at.dep.time), note: "departs" } : { name: run.to.name, time: esc(run.to.arr.time), note: "in " + minsText(run.minutesToNext) };
+  box.innerHTML = '<div class="lv2 sched">' + lv2Top("Timetable", at ? "At " + esc(run.at.name) : "On the move", at ? "Scheduled halt" : "Left " + esc(run.from.name) + " at " + esc(run.from.dep.time), eta) +
+    (at ? '' : lv2Track(run.from.code, run.to.code, run.progress)) +
+    lv2Foot((liveCfg.status ? "Live data unavailable · " : "") + "Position as per timetable · IST " + esc(p.now.time), false) + '</div>';
+  box._pos = { lat: run.lat, lng: run.lng, label: "<em>Timetable</em><b>" + (at ? esc(run.at.name) : esc(run.from.code) + " → " + esc(run.to.code)) + "</b>" };
   placeTrain(mapFor(box), box._pos);
   refit(box);
 }
@@ -1057,31 +1056,31 @@ async function renderLive(box) {
     const res = await fetch("/api/live/" + encodeURIComponent(box.dataset.train)); r = await res.json();
     if (!res.ok) throw new Error(r.error);
   } catch (err) { box.dataset.liveErr = err.message; return false; }
-  const late = r.delayMinutes, cls = late == null ? "" : late <= 5 ? "ok" : late <= 30 ? "mid" : "bad";
-  const badge = late == null ? "Status unknown" : late <= 0 ? "On time" : minsText(late) + " late";
-  const done = r.stops.filter((x) => x.status === "departed");
-  const last = done[done.length - 1], ahead = r.stops.filter((x) => x.status !== "departed");
-  const next = ahead[0];
-  let body = "";
-  if (last && next) {
-    const t = (x) => Date.parse(x), left = t(last.actualDeparture), reach = t(next.actualArrival || next.scheduledArrival);
-    const f = left && reach ? (Date.now() - left) / (reach - left) : .5, mins = reach ? Math.max(0, Math.round((reach - Date.now()) / 60000)) : null;
-    body = lvLeg(last.code, last.name, hm(last.actualDeparture), next.code, next.name, hm(next.actualArrival || next.actualDeparture), f,
-      (r.current ? 'Near ' + esc(r.current.name) : '') + (mins != null ? (r.current ? ' · ' : '') + '<b>' + minsText(mins) + '</b> to ' + esc(next.name) : '') + (r.current && r.current.speedKmh ? ' · ' + Math.round(r.current.speedKmh) + ' km/h' : ''));
-  } else if (next) body = '<p class="lv-next">Yet to start from <b>' + esc(next.name) + '</b>, expected ' + hm(next.actualDeparture || next.scheduledDeparture) + '</p>';
-  else body = '<p class="lv-next">Reached <b>' + esc(last ? last.name : "the destination") + '</b></p>';
-  // Timeline: the stop just left, then the next few.
-  const rows = [...(last ? [last] : []), ...ahead.slice(0, 5)].map((x, k) => {
-    const sch = hm(x.scheduledArrival || x.scheduledDeparture), exp = hm(x.status === "departed" ? x.actualDeparture : (x.actualArrival || x.actualDeparture));
-    const state = x.status === "departed" ? "done" : k === (last ? 1 : 0) ? "next" : "up";
-    const lateBy = x.delay > 0 ? x.delay : 0;
-    return '<li class="' + state + '"><i></i><div class="lv-stn"><b>' + esc(x.name) + '</b><span class="stn-code">' + esc(x.code) + '</span>' + (x.platform ? '<span class="lv-pf">PF ' + esc(x.platform) + '</span>' : '') + '</div>' +
-      '<div class="lv-times">' + (lateBy && sch !== exp ? '<s>' + sch + '</s>' : '') + '<b class="' + (lateBy > 5 ? 'late' : 'ok') + '">' + exp + '</b><small>' + (state === "done" ? "Departed" : state === "next" ? "Next" : "Expected") + '</small></div></li>';
+  const late = r.delayMinutes, tone = late == null ? "mid" : late <= 5 ? "ok" : late <= 30 ? "mid" : "bad";
+  const title = late == null ? "Running" : late <= 0 ? "On time" : minsText(late) + " late";
+  const done = r.stops.filter((x) => x.status === "departed"), ahead = r.stops.filter((x) => x.status !== "departed");
+  const last = done[done.length - 1], next = ahead[0];
+  const t = (x) => Date.parse(x);
+  let sub = r.current ? "Near " + esc(r.current.name) : last ? "Left " + esc(last.name) : "";
+  if (r.current && r.current.speedKmh) sub += " · " + Math.round(r.current.speedKmh) + " km/h";
+  let eta = null, track = "";
+  if (next) {
+    const reach = t(next.actualArrival || next.actualDeparture || next.scheduledArrival), mins = reach ? Math.max(0, Math.round((reach - Date.now()) / 60000)) : null;
+    eta = { name: next.name, time: hm(next.actualArrival || next.actualDeparture), note: (mins != null ? "in " + minsText(mins) : "expected") + (next.platform ? " · PF " + esc(next.platform) : "") };
+    if (last) { const left = t(last.actualDeparture); track = lv2Track(last.code, next.code, left && reach ? (Date.now() - left) / (reach - left) : .5); }
+  }
+  if (!next) { sub = "Reached " + esc(last ? last.name : "the destination"); }
+  const rows = [...(last ? [last] : []), ...ahead.slice(0, 6)].map((x) => {
+    const state = x.status === "departed" ? "done" : x === next ? "next" : "up";
+    const sch = hm(x.scheduledArrival || x.scheduledDeparture), exp = hm(state === "done" ? x.actualDeparture : (x.actualArrival || x.actualDeparture));
+    return '<li class="' + state + '"><span class="lv2-time"><b>' + exp + '</b>' + (sch !== exp ? '<s>' + sch + '</s>' : '') + '</span><i></i>' +
+      '<span class="lv2-stn"><b>' + esc(x.name) + '</b><small>' + esc(x.code) + (x.platform ? ' · PF ' + esc(x.platform) : '') + (state === "done" ? ' · departed' : state === "next" ? ' · next stop' : '') + '</small></span>' + delayChip(x.delay) + '</li>';
   }).join("");
-  box.innerHTML = '<div class="lv-card ' + cls + '">' + lvHead("live", badge, r.updatedAt ? "Updated " + hm(r.updatedAt) : "Live", true) + body +
-    (rows ? '<ol class="lv-line">' + rows + '</ol>' : '') + '<p class="lv-foot">Live from RailRadar (unofficial) · times in IST</p></div>';
+  box.innerHTML = '<div class="lv2 ' + tone + '">' + lv2Top("Live", title, sub, eta) + track +
+    (rows ? '<ol class="lv2-route">' + rows + '</ol>' : '') +
+    lv2Foot((r.updatedAt ? "Updated " + hm(r.updatedAt) + " IST" : "Live") + " · RailRadar", true) + '</div>';
   if (r.position) {
-    box._pos = { lat: r.position.lat, lng: r.position.lng, label: "<em>Live · " + esc(badge) + "</em><b>" + esc(r.current ? r.current.name : last ? last.name : "") + "</b>" + (next ? "<span>Next: " + esc(next.name) + " " + hm(next.actualArrival) + "</span>" : "") };
+    box._pos = { lat: r.position.lat, lng: r.position.lng, label: "<em>Live · " + esc(title) + "</em><b>" + (r.current ? esc(r.current.name) : last ? esc(last.name) : "") + "</b>" + (next ? "<span>Next: " + esc(next.name) + " " + hm(next.actualArrival) + "</span>" : "") };
     placeTrain(mapFor(box), box._pos);
   }
   refit(box);
