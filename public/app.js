@@ -188,7 +188,7 @@ $("search").onsubmit = async (e) => {
   const bad = !fromCode ? $("from").value : !toCode ? $("to").value : null;
   if (bad !== null) {
     $("status").textContent = stationProblem(bad);
-    $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; $("toolbar").hidden = true; $("flex").hidden = true; showResults(true); return;
+    $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; $("toolbar").hidden = true; $("flex").hidden = true; showResults(); return;
   }
   $("from").value = stationLabel(fromCode); $("to").value = stationLabel(toCode);
   const params = new URLSearchParams({ from: fromCode, to: toCode, date: $("date").value, sortBy: $("sortBy").value, maxChanges: $("maxChanges").value });
@@ -204,15 +204,14 @@ $("search").onsubmit = async (e) => {
     lastData = data; renderResults(data); renderQuickDates(); showResults();
     $("shareBtn").hidden = false; $("shareBtn").dataset.link = location.origin + "/?" + new URLSearchParams({ from: fromCode, to: toCode, date: $("date").value });
     if (data.count) loadFlex(data); else $("flex").hidden = true;
-  } catch (err) { $("status").textContent = err.message; $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; showResults(true); }
+  } catch (err) { $("status").textContent = err.message; $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; showResults(); }
   finally { document.querySelector(".primary").classList.remove("loading"); $("results").classList.remove("busy"); }
 };
 
-// Results replace the home sections and scroll into view below the photo.
-function showResults(keepHome) {
-  if (!keepHome) document.body.classList.add("searched");
-  const top = $("resultsTop").getBoundingClientRect().top + window.scrollY - 80;
-  if (window.scrollY < top - 40) window.scrollTo({ top, behavior: "smooth" });
+// The hero becomes a search band, so the results sit right under it.
+function showResults() {
+  document.body.classList.add("searched");
+  if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function clock(c) { return esc(c.time) + (c.dayOffset > 0 ? ' <small>+' + c.dayOffset + 'd</small>' : ''); }
