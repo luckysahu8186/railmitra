@@ -380,3 +380,47 @@ body.searched .foot-bottom { border-top-color: rgba(255, 255, 255, .1); }
 
 /* No moving background for people who ask for less motion */
 @media (prefers-reduced-motion: reduce) { .hero-video { display: none; } }
+
+/* ---------- Journey details: ticket carousel + map ---------- */
+.journey-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 18px; }
+.tk-box { min-width: 0; }
+.tk-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.tk-arrow { flex-shrink: 0; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 24px; line-height: 1; box-shadow: 0 2px 8px rgba(15, 23, 42, .08); transition: background .2s, border-color .2s, transform .2s, opacity .2s; }
+.tk-arrow:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); transform: scale(1.06); }
+.tk-arrow:disabled { opacity: .35; cursor: default; box-shadow: none; }
+.tk-mid { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.tk-count { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.tk-count b { color: var(--ink); }
+.tk-dots { display: flex; gap: 6px; }
+.tk-dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: var(--line); transition: width .3s, background .3s; }
+.tk-dot.on { width: 26px; background: var(--c); }
+.tk-viewport { overflow: hidden; border-radius: 18px; transition: height .35s cubic-bezier(.2, .7, .2, 1); }
+.tk-track { display: flex; align-items: flex-start; transition: transform .45s cubic-bezier(.2, .7, .2, 1); }
+.ticket { flex: 0 0 100%; min-width: 0; }
+.ticket .leg { position: relative; margin: 0; padding: 0 20px 18px; border-radius: 18px; overflow: hidden; }
+/* Ticket stub header with notches */
+.tk-head { display: flex; align-items: center; gap: 10px; margin: 0 -20px 16px; padding: 12px 20px; background: color-mix(in srgb, var(--c) 12%, var(--surface)); border-bottom: 2px dashed color-mix(in srgb, var(--c) 35%, var(--line)); font-size: 13px; font-weight: 700; color: var(--ink); position: relative; }
+.tk-head:before, .tk-head:after { content: ""; position: absolute; bottom: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface-2); }
+.tk-head:before { left: -8px; } .tk-head:after { right: -8px; }
+.tk-head span:not(.tk-num) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-head em { margin-left: auto; flex-shrink: 0; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-style: normal; font-size: 11px; font-weight: 800; }
+.tk-num { flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: #fff; font-size: 12px; font-weight: 800; }
+/* Map */
+.map-pane { position: sticky; top: 92px; min-width: 0; }
+.jmap { height: 460px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); display: grid; place-items: center; box-shadow: 0 2px 6px rgba(15, 23, 42, .06), 0 18px 40px -16px rgba(15, 23, 42, .3); }
+.jmap.leaflet-container { display: block; font-family: inherit; }
+.map-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.map-legend button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; transition: border-color .2s, color .2s, background .2s; }
+.map-legend button i { width: 14px; height: 4px; border-radius: 2px; background: var(--c); }
+.map-legend button b { font-family: var(--mono); color: var(--ink); }
+.map-legend button.on { border-color: var(--c); color: var(--ink); background: color-mix(in srgb, var(--c) 10%, var(--surface)); }
+.map-pin { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #fff; font: 800 12px/1 "Plus Jakarta Sans", sans-serif; border: 2px solid #fff; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); }
+.map-pin.ring { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 30%, transparent), 0 3px 10px rgba(0, 0, 0, .35); }
+.leaflet-tooltip { border: 0; border-radius: 10px; padding: 6px 10px; font: 600 12px "Plus Jakarta Sans", sans-serif; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+.leaflet-control-zoom { border: 0 !important; box-shadow: 0 4px 14px rgba(0, 0, 0, .18) !important; border-radius: 12px !important; overflow: hidden; }
+.leaflet-control-zoom a { width: 34px !important; height: 34px !important; line-height: 34px !important; }
+@media (max-width: 860px) {
+  .journey-split { grid-template-columns: 1fr; }
+  .map-pane { position: static; order: -1; }
+  .jmap { height: 280px; }
+}

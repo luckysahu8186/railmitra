@@ -386,14 +386,23 @@ function loadLeaflet() {
     document.head.append(css, js);
   }));
 }
-const LEG_COLORS = ["#2347b8", "#f26b1d", "#15803d"];
+const LEG_COLORS = ["#4f46e5", "#f26b1d", "#0d9488", "#db2777"];
+// Quiet grey basemap (Esri, no key needed) that follows the light/dark theme,
+// with place names on a separate layer so the train lines stay readable.
+const addTiles = (map) => {
+  const dark = document.body.classList.contains("dark"), base = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_" + (dark ? "Dark" : "Light") + "_Gray_";
+  L.tileLayer(base + "Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors" }).addTo(map);
+  L.tileLayer(base + "Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, pane: "overlayPane", opacity: .9 }).addTo(map);
+};
+const pinIcon = (label, color, ring) => L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13],
+  html: '<span class="map-pin' + (ring ? ' ring' : '') + '" style="--c:' + color + '">' + label + '</span>' });
 // legs: [{label, halts: [{station, arr, dep}]}]
 async function drawMap(el, legs, coordsOf) {
   el.hidden = false; el.innerHTML = '<span class="live-hint">Loading map…</span>';
   try { await loadLeaflet(); } catch (err) { el.innerHTML = '<span class="live-err">' + esc(err.message) + '</span>'; return; }
   el.innerHTML = "";
   const map = L.map(el, { scrollWheelZoom: false });
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+  addTiles(map);
   const all = [];
   legs.forEach((leg, i) => {
     const color = LEG_COLORS[i % LEG_COLORS.length];
@@ -410,6 +419,78 @@ async function drawMap(el, legs, coordsOf) {
   });
   if (all.length) map.fitBounds(all, { padding: [24, 24] });
 }
+// Journey map beside the ticket carousel: every train's line, with the
+// shown ticket's train highlighted and framed.
+const journeyMaps = new Map(); // route rank -> { map, legs: [{ line, glow, marks, bounds }] }
+async function drawJourneyMap(rank) {
+  const route = lastData.routes.find((r) => r.rank === rank), el = $("map-" + rank);
+  if (!route || !el || journeyMaps.has(rank)) return;
+  journeyMaps.set(rank, null);
+  try { await loadLeaflet(); } catch (err) { el.innerHTML = '<span class="live-err">' + esc(err.message) + '</span>'; journeyMaps.delete(rank); return; }
+  el.innerHTML = "";
+  const map = L.map(el, { scrollWheelZoom: false, zoomControl: false, attributionControl: true });
+  L.control.zoom({ position: "bottomright" }).addTo(map);
+  addTiles(map);
+  const coordsOf = (c) => lastData.coords[c];
+  const legs = route.legs.map((leg, i) => {
+    const color = LEG_COLORS[i % LEG_COLORS.length];
+    const pts = leg.halts.map((h) => coordsOf(h.station)).filter(Boolean);
+    const glow = L.polyline(pts, { color, weight: 12, opacity: 0, lineCap: "round" }).addTo(map);
+    const line = L.polyline(pts, { color, weight: 4, opacity: .9, lineCap: "round", lineJoin: "round" }).addTo(map);
+    line.on("click", () => goTicket(rank, i));
+    const marks = leg.halts.slice(1, -1).map((h) => { const c = coordsOf(h.station); return c && L.circleMarker(c, { radius: 3, color, weight: 2, fillColor: "#fff", fillOpacity: 1 }).bindTooltip(esc(stations[h.station] || h.station) + (h.arr ? " · " + h.arr.time : "")).addTo(map); }).filter(Boolean);
+    return { line, glow, marks, color, bounds: pts.length ? L.latLngBounds(pts) : null };
+  });
+  // Numbered pins: 1 = start, then each change station, last = destination.
+  route.path.forEach((code, k) => {
+    const c = coordsOf(code); if (!c) return;
+    const lastPin = k === route.path.length - 1;
+    const color = LEG_COLORS[Math.min(k, route.legs.length - 1) % LEG_COLORS.length];
+    L.marker(c, { icon: pinIcon(lastPin ? "★" : String(k + 1), lastPin ? "#0f172a" : color, k === 0 || lastPin), zIndexOffset: 1000 })
+      .bindTooltip("<b>" + esc(stations[code] || code) + "</b>" + (k === 0 ? " · start" : lastPin ? " · destination" : " · change here"), { direction: "top", offset: [0, -12] }).addTo(map);
+  });
+  journeyMaps.set(rank, { map, legs });
+  const all = legs.filter((l) => l.bounds).map((l) => l.bounds);
+  if (all.length) map.fitBounds(all.reduce((a, b) => a.extend(b), L.latLngBounds(all[0].getSouthWest(), all[0].getNorthEast())), { padding: [30, 30] });
+  setMapLeg(rank, currentTicket(rank), false);
+}
+function setMapLeg(rank, i, animate = true) {
+  const jm = journeyMaps.get(rank); if (!jm) return;
+  jm.legs.forEach((l, k) => {
+    const on = k === i;
+    l.line.setStyle({ weight: on ? 6 : 3, opacity: on ? 1 : .35, dashArray: on ? null : "6 8" });
+    l.glow.setStyle({ opacity: on ? .18 : 0 });
+    l.marks.forEach((m) => m.setStyle({ opacity: on ? 1 : .3, fillOpacity: on ? 1 : .3 }));
+    if (on) l.line.bringToFront();
+  });
+  const b = jm.legs[i] && jm.legs[i].bounds;
+  if (b) jm.map.flyToBounds(b, { padding: [40, 40], maxZoom: 10, duration: animate ? .8 : 0 });
+}
+
+// Ticket carousel: one train at a time, arrows, dots, keys and swipe.
+const currentTicket = (rank) => Number(($("tickets-" + rank) || {}).dataset?.index || 0);
+function goTicket(rank, i) {
+  const box = $("tickets-" + rank); if (!box) return;
+  const tickets = box.querySelectorAll(".ticket"), n = tickets.length;
+  i = Math.max(0, Math.min(n - 1, i));
+  box.dataset.index = i;
+  box.querySelector(".tk-track").style.transform = "translateX(" + (-100 * i) + "%)";
+  tickets.forEach((t, k) => { t.setAttribute("aria-hidden", k !== i); t.inert = k !== i; });
+  box.querySelector(".tk-viewport").style.height = tickets[i].offsetHeight + "px";
+  box.querySelector('[data-tk="-1"]').disabled = i === 0;
+  box.querySelector('[data-tk="1"]').disabled = i === n - 1;
+  box.querySelector(".tk-count b").textContent = i + 1;
+  box.querySelectorAll(".tk-dot").forEach((d, k) => { d.classList.toggle("on", k === i); d.setAttribute("aria-current", k === i); });
+  const legend = $("legend-" + rank);
+  if (legend) legend.querySelectorAll("[data-leg]").forEach((b, k) => b.classList.toggle("on", k === i));
+  setMapLeg(rank, i);
+}
+function fitTicketHeight(rank) {
+  const box = $("tickets-" + rank); if (!box) return;
+  const t = box.querySelectorAll(".ticket")[currentTicket(rank)];
+  if (t) box.querySelector(".tk-viewport").style.height = t.offsetHeight + "px";
+}
+
 function toggleMap(btn, legs, coordsOf) {
   const el = btn.closest(".route, .train-card").querySelector(".map");
   if (!el.hidden) { el.hidden = true; btn.textContent = "Show on map"; return; }
@@ -465,10 +546,13 @@ $("flex").addEventListener("click", (e) => {
 });
 
 $("results").addEventListener("click", (e) => {
-  const map = e.target.closest("[data-map]"), ics = e.target.closest("[data-ics]");
-  if (map && lastData) {
-    const route = lastData.routes.find((r) => r.rank === Number(map.dataset.map));
-    toggleMap(map, route.legs.map((l) => ({ label: l.trainNo + " " + l.trainName, halts: l.halts })), (c) => lastData.coords[c]);
+  const ics = e.target.closest("[data-ics]");
+  const box = e.target.closest(".tk-box, .map-pane");
+  if (box) {
+    const rank = Number((box.closest(".journey-split").querySelector(".tk-box")).dataset.rank);
+    const step = e.target.closest("[data-tk]"), go = e.target.closest("[data-go], [data-leg]");
+    if (step) goTicket(rank, currentTicket(rank) + Number(step.dataset.tk));
+    else if (go) goTicket(rank, Number(go.dataset.go ?? go.dataset.leg));
   }
   if (ics && lastData) downloadIcs(lastData.routes.find((r) => r.rank === Number(ics.dataset.ics)), lastData);
 });
@@ -491,9 +575,9 @@ function setSortValues(routes) {
 const runsText = (days) => CAL_ICON + (days.length === 7 ? 'Runs daily' : 'Runs ' + daysText(days));
 
 // One train of a journey: header, times, then Fares / Coaches / Live seats tabs.
-function legCard(leg, date) {
+function legCard(leg, date, pre = "") {
   const tabs = [["fares", "Fares"], ["coaches", "Coaches"], ["live", "Live seats"]];
-  return '<div class="leg"><div class="leg-head"><span class="leg-no">' + esc(leg.trainNo) + '</span>' +
+  return '<div class="leg">' + pre + '<div class="leg-head"><span class="leg-no">' + esc(leg.trainNo) + '</span>' +
     '<div class="leg-title"><strong>' + esc(leg.trainName) + '</strong><small>' + esc(leg.trainType) + ' · ' + esc(leg.durationText) + (leg.km ? ' · about ' + leg.km + ' km' : '') + '</small></div>' + crowdPill(leg.crowd) + '</div>' +
     '<div class="leg-meta"><span class="' + (leg.days.length === 7 ? 'ok' : '') + '">' + runsText(leg.days) + '</span>' +
     (leg.coaches ? '<span class="' + (leg.coaches.pantry ? 'ok' : '') + '">' + (leg.coaches.pantry ? '🍽 Pantry car' : 'No pantry car') + '</span>' : '') + '</div>' +
@@ -513,10 +597,24 @@ function routeCard(route, data, n, isSaved) {
   const tags = (route.recommended ? '<span class="tag best">Best match</span>' : '') + (route.changes ? '<span class="tag">' + route.changes + ' change' + (route.changes > 1 ? 's' : '') + '</span>' : '<span class="tag direct">Direct</span>');
   const trains = route.legs.map((leg) => '<span class="train-chip"><b>' + esc(leg.trainNo) + '</b><span>' + esc(leg.trainName) + '</span>' + (leg.days.length < 7 ? '<u>' + esc(daysText(leg.days)) + '</u>' : '') + '</span>').join('<i class="chip-sep" aria-hidden="true">→</i>');
   const worst = route.legs.reduce((a, l) => (l.crowd.level > a.crowd.level ? l : a), route.legs[0]).crowd;
-  const details = route.legs.map((leg, i) => (i > 0 && route.waits[i - 1] ? '<div class="wait-note">Change at ' + name(leg.from) + ' · ' + esc(route.waits[i - 1].text) + ' wait</div>' : '') + legCard(leg, data.date)).join("") +
-    '<div class="route-actions"><button type="button" class="live-btn" data-map="' + route.rank + '">Show on map</button>' +
+  const legCount = route.legs.length, r = route.rank;
+  const tickets = route.legs.map((leg, i) => {
+    const color = LEG_COLORS[i % LEG_COLORS.length];
+    const pre = '<div class="tk-head" style="--c:' + color + '"><span class="tk-num">' + (i + 1) + '</span><span>' + name(leg.from) + ' → ' + name(leg.to) + '</span>' +
+      (i > 0 && route.waits[i - 1] ? '<em>after ' + esc(route.waits[i - 1].text) + ' wait</em>' : '') + '</div>';
+    return '<section class="ticket" aria-roledescription="slide" aria-label="Train ' + (i + 1) + ' of ' + legCount + '"' + (i ? ' aria-hidden="true" inert' : '') + '>' + legCard(leg, data.date, pre) + '</section>';
+  }).join("");
+  const legend = route.legs.map((leg, i) => '<button type="button" data-leg="' + i + '" class="' + (i ? '' : 'on') + '" style="--c:' + LEG_COLORS[i % LEG_COLORS.length] + '"><i></i><b>' + esc(leg.trainNo) + '</b> ' + esc(leg.from) + ' → ' + esc(leg.to) + '</button>').join("");
+  const details = '<div class="journey-split">' +
+    '<div class="tk-box" id="tickets-' + r + '" data-index="0" data-rank="' + r + '" aria-roledescription="carousel" aria-label="Trains in this journey">' +
+      '<div class="tk-nav"><button type="button" class="tk-arrow" data-tk="-1" aria-label="Previous train" disabled>‹</button>' +
+      '<div class="tk-mid"><span class="tk-count">Train <b>1</b> of ' + legCount + '</span><span class="tk-dots">' + route.legs.map((_, i) => '<button type="button" class="tk-dot' + (i ? '' : ' on') + '" data-go="' + i + '" aria-label="Train ' + (i + 1) + '" style="--c:' + LEG_COLORS[i % LEG_COLORS.length] + '"></button>').join("") + '</span></div>' +
+      '<button type="button" class="tk-arrow" data-tk="1" aria-label="Next train"' + (legCount === 1 ? ' disabled' : '') + '>›</button></div>' +
+      '<div class="tk-viewport"><div class="tk-track">' + tickets + '</div></div></div>' +
+    '<div class="map-pane"><div class="jmap" id="map-' + r + '"><span class="live-hint">Loading map…</span></div><div class="map-legend" id="legend-' + r + '">' + legend + '</div></div></div>' +
+    '<div class="route-actions">' +
     '<a class="live-btn" target="_blank" rel="noopener" href="' + whatsappLink(route, data) + '">Share on WhatsApp</a>' +
-    '<button type="button" class="live-btn" data-ics="' + route.rank + '">Add to calendar</button></div><div class="map" hidden></div>' +
+    '<button type="button" class="live-btn" data-ics="' + route.rank + '">Add to calendar</button></div>' +
     '<p class="est-note">Fares, crowd and coach layout are estimates, not official IRCTC data. Check IRCTC before booking.</p>';
   return '<article class="route' + (route.recommended ? ' featured' : '') + '" style="animation-delay:' + n * 45 + 'ms"><div class="route-main"><div class="route-content">' +
     '<div class="route-top">' + tags + '<button class="save-route' + (isSaved ? ' saved' : '') + '" data-save="' + route.rank + '" title="Save journey" aria-label="Save journey" aria-pressed="' + isSaved + '">' + (isSaved ? '♥' : '♡') + '</button></div>' +
@@ -539,6 +637,7 @@ function renderResults(data) {
   $("eyebrowResult").textContent = data.count + ' journey' + (data.count > 1 ? 's' : '') + ' found';
   $("status").textContent = stations[data.from] + ' → ' + stations[data.to];
   const keys = saved().map((x) => x.key);
+  journeyMaps.forEach((jm) => jm && jm.map.remove()); journeyMaps.clear();
   $("results").innerHTML = data.routes.map((route, n) => routeCard(route, data, n, keys.includes(data.from + '-' + data.to + '-' + data.date + '-' + route.rank))).join("") + crowdBoard(data.routes);
 }
 
@@ -552,15 +651,19 @@ $("results").addEventListener("click", (e) => {
   }
   const toggle = e.target.closest("[data-details]");
   if (toggle) {
-    const open = $("details-" + toggle.dataset.details).classList.toggle("open");
+    const rank = Number(toggle.dataset.details);
+    const open = $("details-" + rank).classList.toggle("open");
     toggle.setAttribute("aria-expanded", open); toggle.classList.toggle("open", open);
-    toggle.querySelector("span").textContent = open ? "Hide details" : "Journey details"; return;
+    toggle.querySelector("span").textContent = open ? "Hide details" : "Journey details";
+    if (open) { fitTicketHeight(rank); setTimeout(() => { drawJourneyMap(rank); const jm = journeyMaps.get(rank); if (jm) jm.map.invalidateSize(); }, 360); }
+    return;
   }
   const tab = e.target.closest("[data-tab]");
   if (tab) {
     const leg = tab.closest(".leg");
     leg.querySelectorAll("[data-tab]").forEach((b) => { const on = b === tab; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
     leg.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("active", p.dataset.panel === tab.dataset.tab));
+    const tkBox = tab.closest(".tk-box"); if (tkBox) fitTicketHeight(Number(tkBox.dataset.rank));
   }
 });
 
@@ -654,3 +757,17 @@ function openSharedLink() {
 }
 
 init().then(openSharedLink);
+
+// Keys and swipe for the ticket carousel.
+$("results").addEventListener("keydown", (e) => {
+  const box = e.target.closest(".tk-box"); if (!box || !["ArrowLeft", "ArrowRight"].includes(e.key) || e.target.closest("select")) return;
+  e.preventDefault(); goTicket(Number(box.dataset.rank), currentTicket(Number(box.dataset.rank)) + (e.key === "ArrowRight" ? 1 : -1));
+});
+let swipeX = null;
+$("results").addEventListener("touchstart", (e) => { if (e.target.closest(".tk-viewport")) swipeX = e.touches[0].clientX; }, { passive: true });
+$("results").addEventListener("touchend", (e) => {
+  const box = e.target.closest(".tk-box"); if (swipeX === null || !box) return;
+  const dx = e.changedTouches[0].clientX - swipeX; swipeX = null;
+  if (Math.abs(dx) > 50) goTicket(Number(box.dataset.rank), currentTicket(Number(box.dataset.rank)) + (dx < 0 ? 1 : -1));
+}, { passive: true });
+window.addEventListener("resize", () => document.querySelectorAll(".route-details.open .tk-box").forEach((b) => fitTicketHeight(Number(b.dataset.rank))));
