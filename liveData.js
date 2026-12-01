@@ -1,4 +1,5 @@
-// Live seat availability (irctc.dev) and actual coach composition (RailRadar).
+// Live seat availability (irctc.dev), actual coach composition and live
+// running status (RailRadar).
 // Both are unofficial third-party APIs that need the user's own free API key:
 //   IRCTC_DEV_KEY  - https://irctc.dev/dashboard (sign in with Google)
 //   RAILRADAR_KEY  - https://railradar.in/developers
@@ -37,7 +38,7 @@ async function getJson(url, headers) {
   return body;
 }
 
-const configured = () => ({ seats: Boolean(process.env.IRCTC_DEV_KEY), coaches: Boolean(process.env.RAILRADAR_KEY) });
+const configured = () => ({ seats: Boolean(process.env.IRCTC_DEV_KEY), coaches: Boolean(process.env.RAILRADAR_KEY), status: Boolean(process.env.RAILRADAR_KEY) });
 
 // date: YYYY-MM-DD (the day the passenger boards at `from`).
 async function seatAvailability({ train, from, to, date, cls = "3A", quota = "GN" }) {
@@ -75,4 +76,28 @@ async function coachLayout(train) {
   });
 }
 
-module.exports = { seatAvailability, coachLayout, configured, LiveError, SEAT_CLASSES, QUOTAS };
+// Live running status. date: the day the train left its first station
+// (YYYY-MM-DD); left out, RailRadar picks the current run.
+// Docs: https://railradar.in/docs/live-train-status
+async function liveStatus(train, date) {
+  if (!process.env.RAILRADAR_KEY) throw new LiveError(503, "Live running status is not set up. Add RAILRADAR_KEY to the .env file (see README).");
+  if (!/^\d{5}$/.test(train || "")) throw new LiveError(400, "Invalid train number");
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new LiveError(400, "Invalid date");
+  const params = new URLSearchParams(date ? { date } : {});
+  return cached(`live:${train}:${date || ""}`, 60 * 1000, async () => {
+    const body = await getJson(`${RAILRADAR_URL}/v1/trains/${train}/live?${params}`, { Authorization: "Bearer " + process.env.RAILRADAR_KEY });
+    const d = body.data || {}, cur = d.currentLocation || {};
+    const halt = (h) => (h && h.stationCode ? { code: h.stationCode, name: h.stationName } : null);
+    return {
+      train, trainName: d.trainName, startDate: d.startDate, status: d.status, isLive: Boolean(d.isLive),
+      delayMinutes: d.delayMinutes ?? cur.delayMinutes ?? null, updatedAt: d.lastUpdatedAt || null,
+      current: cur.stationCode ? { code: cur.stationCode, name: cur.stationName, status: cur.status, speedKmh: cur.speedKmh ?? null, kmFromLast: cur.distanceFromLastStationKm ?? null } : null,
+      previousHalt: halt(d.previousHalt), nextHalt: halt(d.nextHalt),
+      stops: (d.route || []).filter((r) => r.isHalt !== false).map((r) => ({ code: r.stationCode, name: r.stationName, status: r.status, platform: r.platform ?? null,
+        scheduledArrival: r.scheduledArrival ?? null, scheduledDeparture: r.scheduledDeparture ?? null,
+        actualArrival: r.actualArrival ?? null, actualDeparture: r.actualDeparture ?? null, delay: r.delayDeparture ?? r.delayArrival ?? null }))
+    };
+  });
+}
+
+module.exports = { seatAvailability, coachLayout, liveStatus, configured, LiveError, SEAT_CLASSES, QUOTAS };

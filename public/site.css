@@ -591,3 +591,48 @@ body.dark .stop-tip.end { --tc: #e6eaf3; } body.dark .tear-pin.end { --pc: #3341
 /* On satellite imagery the route lines and pins need a light halo */
 .is-satellite .leaflet-overlay-pane path { filter: drop-shadow(0 0 2px rgba(255, 255, 255, .85)); }
 .jmap.is-satellite { background: #0b1220; }
+
+/* Running status */
+.status-box { display: flex; flex-direction: column; gap: 12px; }
+.train-card .status-box { margin: 14px 0; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); }
+.rs-head { display: flex; align-items: center; justify-content: space-between; }
+.rs-title { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; font-weight: 800; }
+.rs-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.rs-dot.on { background: #16a34a; box-shadow: 0 0 0 0 rgba(22, 163, 74, .5); animation: rs-pulse 1.8s infinite; }
+@keyframes rs-pulse { 70% { box-shadow: 0 0 0 8px rgba(22, 163, 74, 0); } 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); } }
+.rs-time { padding: 3px 8px; border-radius: 6px; background: #12161f; color: #ffb547; font-family: var(--mono); font-size: 12px; font-weight: 700; }
+.rs-track { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.rs-end { display: flex; flex-direction: column; min-width: 0; max-width: 120px; }
+.rs-end.to { align-items: flex-end; text-align: right; }
+.rs-end small, .rs-at small { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.rs-end b { font-family: var(--mono); font-size: 18px; }
+.rs-end span { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.rs-bar { position: relative; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 20%, transparent); }
+.rs-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, #16a34a, #22c55e); }
+.rs-bar em { position: absolute; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; display: grid; place-items: center; border-radius: 50%; background: #16a34a; color: #fff; box-shadow: 0 0 0 4px rgba(22, 163, 74, .2); }
+.rs-bar em svg { width: 16px; height: 16px; animation: none; }
+.rs-at { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: rgba(22, 163, 74, .08); }
+.rs-at b { font-size: 16px; }
+.rs-at span { color: var(--muted); font-size: 12px; }
+.rs-note { margin: 0; color: var(--muted); font-size: 13px; }
+.rs-note b { color: var(--ink); }
+.rs-run { margin: 0; color: var(--muted); font-size: 11px; }
+.rs-live { padding-top: 10px; border-top: 1px solid var(--line); }
+.rs-live .live-btn { border-radius: 999px; }
+.rs-live-out:not(:empty) { margin-top: 10px; }
+.rs-live-card { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.rs-live-card p { margin: 0; color: var(--muted); }
+.rs-live-card b { color: var(--ink); }
+.rs-live-card small { color: var(--muted); font-size: 11px; }
+.rs-delay { align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: var(--surface); font-weight: 800; font-size: 13px; }
+.rs-delay.ok { background: rgba(22, 163, 74, .12); color: #15803d; }
+.rs-delay.mid { background: rgba(202, 138, 4, .14); color: #a16207; }
+.rs-delay.bad { background: rgba(220, 38, 38, .12); color: #dc2626; }
+.muted-note { font-size: 12px; }
+/* Train on the map */
+.live-train { position: relative; display: grid; place-items: center; width: 40px; height: 40px; }
+.live-train i { position: absolute; inset: 0; border-radius: 50%; background: rgba(22, 163, 74, .35); animation: lt-ping 1.8s ease-out infinite; }
+@keyframes lt-ping { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+.live-train svg { position: relative; width: 30px; height: 30px; padding: 5px; border-radius: 50%; background: #16a34a; color: #fff; border: 2.5px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .35); animation: none; }
+.stop-tip.live { --tc: #16a34a; }
+@media (prefers-reduced-motion: reduce) { .live-train i, .rs-dot.on { animation: none; } }

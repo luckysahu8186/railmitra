@@ -86,12 +86,26 @@ for (const r of all) for (const l of r.legs) {
 const s1006 = mon.find((r) => r.legs[0].trainNo === "S1006").legs[0];
 assert.deepStrictEqual(s1006.days, [1, 3, 5], "S1006 runs Mon/Wed/Fri");
 
+// 8e. Timetable position: S1006 (sample) at a fixed moment
+const { scheduledPosition } = require("./running");
+{
+  const tr = tt.trains[0], st = tr.stops, first = st[0].dep;
+  // Pick a running day, then ask for a moment 1 minute after it leaves the first station (IST).
+  const wd = tr.days[0], base = Date.UTC(2026, 11, 6 + ((wd - 0 + 7) % 7)); // 2026-12-06 is a Sunday
+  const pos = scheduledPosition(tr, tt.stations, {}, base + (first + 1 - 330) * 60000);
+  assert(pos.runs.length >= 1 && pos.runs[0].state, "train should be running just after it leaves");
+  const before = scheduledPosition(tr, tt.stations, {}, base + (first - 330 - 60) * 60000);
+  assert(before.runs.every((r) => r.startDate !== pos.runs[0].startDate), "not yet running an hour before");
+  assert(before.next, "next departure known");
+}
+
 // 8c. Live data needs keys and validates input before calling out
 const live = require("./liveData");
 const savedKeys = [process.env.IRCTC_DEV_KEY, process.env.RAILRADAR_KEY];
 delete process.env.IRCTC_DEV_KEY; delete process.env.RAILRADAR_KEY;
 assert.rejects(live.seatAvailability({ train: "12465", from: "INDB", to: "JP", date: "2026-12-07" }), (e) => e.status === 503);
 assert.rejects(live.coachLayout("12465"), (e) => e.status === 503);
+assert.rejects(live.liveStatus("12465"), (e) => e.status === 503);
 process.env.IRCTC_DEV_KEY = "x";
 assert.rejects(live.seatAvailability({ train: "12465", from: "INDB", to: "JP", date: "2026-12-07", cls: "ZZ" }), (e) => e.status === 400);
 assert.rejects(live.seatAvailability({ train: "abc", from: "INDB", to: "JP", date: "2026-12-07" }), (e) => e.status === 400);

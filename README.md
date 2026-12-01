@@ -27,6 +27,7 @@ Open http://localhost:3000. Run checks with `npm test`.
 - Usual coach classes, an estimated fare for every class (by distance) and an estimated crowd level per train and per class
 - "Crowd by train" list ranking every train in the results from most to least crowded
 - Coach layout for every train: usual coach order from the engine (H1, A1, B1, S1, GS, PC…), coach counts per class, pantry car or not, and how food is served on board
+- Running status: where each train should be right now from the timetable (shown on the map), plus live delay, current station and next halt from RailRadar when a key is set
 - Optional live seat availability and actual coach composition (needs free API keys, below)
 - Timetable and health API endpoints
 - Full-screen photo home page with a one-line search bar, popular routes, and About, FAQ, Terms and Privacy pages (`public/*.html`; shared nav, theme and menu in `public/site.js` and `public/site.css`)
@@ -112,6 +113,8 @@ before booking. A journey's headline fare is its cheapest reserved class.
 - `GET /api/train-search?q=malwa` and `GET /api/train/12919` (train lookup and full timetable)
 - `GET /api/availability?train=12465&from=INDB&to=JP&date=2026-12-07&class=3A&quota=GN` (needs `IRCTC_DEV_KEY`)
 - `GET /api/coaches/12465` (needs `RAILRADAR_KEY`)
+- `GET /api/position/12951` (timetable position now, no key)
+- `GET /api/live/12951?date=2026-12-07` (live running status, needs `RAILRADAR_KEY`)
 
 ## Notes
 

@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 let stations = {};
 let popularity = {}; // station code -> number of trains stopping there (busy stations rank first)
 let lastData = null;
+let liveCfg = {}; // which live services have keys (from /api/health)
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const saved = () => JSON.parse(localStorage.getItem("railmitra-saved") || "[]");
 const storeSaved = (v) => localStorage.setItem("railmitra-saved", JSON.stringify(v));
@@ -120,6 +121,7 @@ async function init() {
   stations = list.reduce((map, station) => (map[station.code] = station.name, map), {});
   popularity = list.reduce((map, station) => (map[station.code] = station.trains || 0, map), {});
   fetch("/api/health").then((r) => r.json()).then((h) => {
+    liveCfg = h.live || {};
     $("heroStats").textContent = h.stations.toLocaleString("en-IN") + " stations · " + h.trains.toLocaleString("en-IN") + " trains · direct and connecting journeys";
   }).catch(() => {});
   const d = new Date(); d.setDate(d.getDate() + 1); $("date").value = isoDate(d);
@@ -488,6 +490,7 @@ async function drawMap(el, legs, coordsOf) {
   try { await loadLeaflet(); } catch (err) { el.innerHTML = '<span class="live-err">' + esc(err.message) + '</span>'; return; }
   el.innerHTML = "";
   const map = L.map(el, { scrollWheelZoom: false });
+  el._lmap = map;
   addTiles(map);
   const all = [];
   legs.forEach((leg, i) => {
@@ -504,6 +507,8 @@ async function drawMap(el, legs, coordsOf) {
     });
   });
   if (all.length) map.fitBounds(all, { padding: [24, 24] });
+  const box = el.closest(".train-card")?.querySelector(".status-box");
+  if (box && box._pos) placeTrain(map, box._pos);
 }
 // Journey map beside the ticket carousel: every train's line, with the
 // shown ticket's train highlighted and framed.
@@ -546,6 +551,7 @@ async function drawJourneyMap(rank) {
   const all = legs.filter((l) => l.bounds).map((l) => l.bounds);
   if (all.length) map.fitBounds(all.reduce((a, b) => a.extend(b), L.latLngBounds(all[0].getSouthWest(), all[0].getNorthEast())), { padding: [30, 30] });
   setMapLeg(rank, currentTicket(rank), false);
+  syncTrainMarker(rank);
 }
 function setMapLeg(rank, i, animate = true) {
   const jm = journeyMaps.get(rank); if (!jm) return;
@@ -579,6 +585,14 @@ function goTicket(rank, i) {
   const legend = $("legend-" + rank);
   if (legend) legend.querySelectorAll("[data-leg]").forEach((b, k) => b.classList.toggle("on", k === i));
   setMapLeg(rank, i);
+  syncTrainMarker(rank);
+}
+// The moving-train marker follows the ticket on show.
+function syncTrainMarker(rank) {
+  const jm = journeyMaps.get(rank); if (!jm) return;
+  const box = $("tickets-" + rank).querySelectorAll(".ticket")[currentTicket(rank)]?.querySelector(".status-box");
+  if (box && box._pos) placeTrain(jm.map, box._pos);
+  else if (jm.map._trainMarker) { jm.map.removeLayer(jm.map._trainMarker); jm.map._trainMarker = null; }
 }
 function fitTicketHeight(rank) {
   const box = $("tickets-" + rank); if (!box) return;
@@ -680,7 +694,7 @@ const runsText = (days) => CAL_ICON + (days.length === 7 ? 'Runs daily' : 'Runs 
 
 // One train of a journey: header, times, then Fares / Coaches / Live seats tabs.
 function legCard(leg, date, pre = "") {
-  const tabs = [["fares", "Fares"], ["coaches", "Coaches"]];
+  const tabs = [["fares", "Fares"], ["coaches", "Coaches"], ["status", "Running status"]];
   return '<div class="leg">' + pre + '<div class="leg-head"><span class="leg-no">' + esc(leg.trainNo) + '</span>' +
     '<div class="leg-title"><strong>' + esc(leg.trainName) + '</strong><small>' + esc(leg.trainType) + ' · ' + esc(leg.durationText) + (leg.km ? ' · about ' + leg.km + ' km' : '') + '</small></div>' + crowdPill(leg.crowd) + '</div>' +
     '<div class="leg-meta"><span class="' + (leg.days.length === 7 ? 'ok' : '') + '">' + runsText(leg.days) + '</span>' +
@@ -689,7 +703,8 @@ function legCard(leg, date, pre = "") {
     '<div class="stop end-stop"><span class="t">' + clock(leg.arr) + '</span><span class="s">' + name(leg.to) + '<small class="stn-board">' + esc(leg.to) + '</small></span></div></div>' +
     '<div class="leg-tabs" role="tablist">' + tabs.map(([k, label], i) => '<button type="button" role="tab" data-tab="' + k + '" aria-selected="' + (i === 0) + '"' + (i === 0 ? ' class="active"' : '') + '>' + label + '</button>').join("") + '</div>' +
     '<div class="leg-panel active" data-panel="fares">' + (leg.classes.some((c) => c.fare != null) ? '<div class="fare-list">' + fareRows(leg) + '</div>' : '') + '</div>' +
-    '<div class="leg-panel" data-panel="coaches">' + coachStrip(leg) + '</div></div>';
+    '<div class="leg-panel" data-panel="coaches">' + coachStrip(leg) + '</div>' +
+    '<div class="leg-panel" data-panel="status">' + statusBox(leg.trainNo) + '</div></div>';
 }
 
 function routeCard(route, data, n, isSaved) {
@@ -772,6 +787,7 @@ $("results").addEventListener("click", (e) => {
     const leg = tab.closest(".leg");
     leg.querySelectorAll("[data-tab]").forEach((b) => { const on = b === tab; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
     leg.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("active", p.dataset.panel === tab.dataset.tab));
+    if (tab.dataset.tab === "status") loadStatus(leg.querySelector(".status-box"));
     const tkBox = tab.closest(".tk-box"); if (tkBox) fitTicketHeight(Number(tkBox.dataset.rank));
   }
 });
@@ -836,12 +852,14 @@ function renderTrain(t) {
   $("results").innerHTML = '<article class="train-card"><div class="train-top"><div><div class="route-top"><span class="tag best">' + esc(t.no) + '</span><span class="tag">' + esc(t.trainType) + '</span>' + crowdPill(t.crowd) + '</div>' +
     '<h3>' + esc(first.name) + ' → ' + esc(last.name) + '</h3><p class="muted">' + t.stops.length + ' stops · ' + dur + ' end to end · departs ' + clock(first.dep) + ', arrives ' + clock(last.arr) + '</p></div></div>' +
     dayChips(t.days, 'Runs from ' + esc(first.name)) + '<div class="leg-info">' + classChips(t) + '</div>' + classTable(t, 'Fare by class, ' + first.name + ' → ' + last.name) + coachStrip(t) +
+    statusBox(t.no) +
     '<div class="route-actions"><button type="button" class="live-btn" data-train-map>Show on map</button></div><div class="map" hidden></div>' +
     '<div class="tt-wrap"><table class="tt"><thead><tr><th>#</th><th>Station</th><th>Arrives</th><th>Departs</th><th>Halt</th><th>Day</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
     '<p class="est-note">Day 1 is the day the train leaves ' + esc(first.name) + '.</p></article>';
   const btn = $("results").querySelector("[data-train-map]");
   const coord = Object.fromEntries(t.stops.map((s) => [s.station, s.coords]));
   btn.onclick = () => toggleMap(btn, [{ label: t.no + " " + t.name, halts: t.stops }], (c) => coord[c]);
+  loadStatus($("results").querySelector(".status-box"));
 }
 
 // ---- Sharing: one sheet for a search, a journey or a train ----
@@ -968,3 +986,73 @@ async function fillBoard() {
   const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); run[e.target.id](); } }), { rootMargin: "300px" });
   Object.keys(run).forEach((id) => $(id) && io.observe($(id)));
 })();
+
+// ---- Running status: where the train is now ----
+// Timetable position (always) plus live delay from RailRadar when a key is set.
+const TRAIN_PIN = () => L.divIcon({ className: "", iconSize: [40, 40], iconAnchor: [20, 20], html: '<span class="live-train"><i></i>' + TRAIN_ICON + '</span>' });
+const statusBox = (no) => '<div class="status-box" data-train="' + esc(no) + '"><span class="live-hint">Loading running status…</span></div>';
+const minsText = (m) => (m >= 60 ? Math.floor(m / 60) + "h " : "") + (m % 60) + "m";
+const istDay = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+function placeTrain(map, pos) {
+  if (!map || pos.lat == null) return;
+  if (map._trainMarker) map.removeLayer(map._trainMarker);
+  map._trainMarker = L.marker([pos.lat, pos.lng], { icon: TRAIN_PIN(), zIndexOffset: 3000 })
+    .bindTooltip(pos.label, { direction: "top", offset: [0, -18], className: "stop-tip live" }).addTo(map);
+}
+// The map that shows this train: the journey map of its ticket, or the train page map.
+function mapFor(box) {
+  const tk = box.closest(".tk-box");
+  if (tk) { const jm = journeyMaps.get(Number(tk.dataset.rank)); return jm && jm.map; }
+  const el = box.closest(".train-card")?.querySelector(".map"); return el && el._lmap;
+}
+async function loadStatus(box, force) {
+  if (!box || (box.dataset.loaded && !force)) return;
+  box.dataset.loaded = "1";
+  const no = box.dataset.train;
+  try {
+    const p = await (await fetch("/api/position/" + encodeURIComponent(no))).json();
+    const run = p.runs[0];
+    let html = '<div class="rs-head"><span class="rs-title">' + (run ? '<i class="rs-dot on"></i>Running now' : '<i class="rs-dot"></i>Not running now') + '</span><span class="rs-time">IST ' + esc(p.now.time) + '</span></div>';
+    if (run) {
+      const where = run.state === "at"
+        ? '<div class="rs-at"><small>At station</small><b>' + esc(run.at.name) + ' <span class="stn-board">' + esc(run.at.code) + '</span></b><span>Leaves ' + esc(run.at.dep.time) + '</span></div>'
+        : '<div class="rs-track"><div class="rs-end"><small>Left</small><b>' + esc(run.from.code) + '</b><span>' + esc(run.from.name) + ' · ' + esc(run.from.dep.time) + '</span></div>' +
+          '<div class="rs-bar"><i style="width:' + Math.round(run.progress * 100) + '%"></i><em style="left:' + Math.round(run.progress * 100) + '%">' + TRAIN_ICON + '</em></div>' +
+          '<div class="rs-end to"><small>Next</small><b>' + esc(run.to.code) + '</b><span>' + esc(run.to.name) + ' · ' + esc(run.to.arr.time) + '</span></div></div>' +
+          '<p class="rs-note">About <b>' + minsText(run.minutesToNext) + '</b> to ' + esc(run.to.name) + ', as per timetable.</p>';
+      html += where + '<p class="rs-run">Run that started ' + istDay(run.startDate) + (p.runs.length > 1 ? ' · ' + p.runs.length + ' runs on the line now' : '') + '</p>';
+      const label = run.state === "at" ? "<em>Now (timetable)</em><b>At " + esc(run.at.name) + "</b>" : "<em>Now (timetable)</em><b>" + esc(run.from.code) + " → " + esc(run.to.code) + "</b><span>" + minsText(run.minutesToNext) + " to " + esc(run.to.name) + "</span>";
+      box._pos = { lat: run.lat, lng: run.lng, label };
+      placeTrain(mapFor(box), box._pos);
+    } else if (p.next) {
+      html += '<p class="rs-note">Next departure from <b>' + esc(p.next.station.name) + '</b> on <b>' + istDay(p.next.date) + '</b> at <b>' + esc(p.next.time) + '</b>.</p>';
+    }
+    html += '<div class="rs-live">' + (liveCfg.status
+      ? '<button type="button" class="live-btn primary-sm" data-live-status>Check live delay</button><div class="rs-live-out" aria-live="polite"></div>'
+      : '<p class="rs-note muted-note">Positions are from the timetable. Live delay needs a RailRadar key (see README).</p>') + '</div>';
+    box.innerHTML = html;
+  } catch {
+    box.innerHTML = '<span class="live-err">Could not load the running status.</span>'; delete box.dataset.loaded;
+  }
+  const tk = box.closest(".tk-box"); if (tk) fitTicketHeight(Number(tk.dataset.rank));
+}
+async function loadLive(btn) {
+  const box = btn.closest(".status-box"), out = box.querySelector(".rs-live-out");
+  btn.disabled = true; out.innerHTML = '<span class="live-hint">Asking RailRadar…</span>';
+  try {
+    const res = await fetch("/api/live/" + encodeURIComponent(box.dataset.train)); const r = await res.json();
+    if (!res.ok) throw new Error(r.error);
+    const late = r.delayMinutes, lateText = late == null ? "Delay unknown" : late <= 0 ? "On time" : minsText(late) + " late";
+    const upd = r.updatedAt ? new Date(r.updatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }) : null;
+    out.innerHTML = '<div class="rs-live-card"><span class="rs-delay ' + (late == null ? '' : late <= 5 ? 'ok' : late <= 30 ? 'mid' : 'bad') + '">' + esc(lateText) + '</span>' +
+      (r.current ? '<p><b>' + esc(r.current.name) + '</b> ' + (r.current.status === "at-station" ? 'at the station' : 'last passed') + (r.current.speedKmh ? ' · ' + Math.round(r.current.speedKmh) + ' km/h' : '') + '</p>' : '') +
+      (r.nextHalt ? '<p>Next halt: <b>' + esc(r.nextHalt.name) + '</b></p>' : '') +
+      '<small>Live from RailRadar' + (upd ? ', updated ' + upd + ' IST' : '') + '</small></div>';
+    if (r.current && r.current.coords) {
+      box._pos = { lat: r.current.coords[0], lng: r.current.coords[1], label: "<em>Live · " + esc(lateText) + "</em><b>" + esc(r.current.name) + "</b>" };
+      placeTrain(mapFor(box), box._pos);
+    }
+  } catch (err) { out.innerHTML = '<span class="live-err">' + esc(err.message || "Live status failed") + '</span>'; }
+  finally { btn.disabled = false; const tk = box.closest(".tk-box"); if (tk) fitTicketHeight(Number(tk.dataset.rank)); }
+}
+$("results").addEventListener("click", (e) => { const b = e.target.closest("[data-live-status]"); if (b) loadLive(b); });

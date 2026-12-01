@@ -4,6 +4,7 @@ const fs = require("fs");
 const { loadTimetable, planRoutes, fmtClock } = require("./planner");
 const { describeTrain, trackKm } = require("./trainInfo");
 const live = require("./liveData");
+const { scheduledPosition } = require("./running");
 
 // API keys for live seat availability and coach data live in .env (see README).
 try { process.loadEnvFile(path.join(__dirname, ".env")); } catch { /* no .env: live features stay off */ }
@@ -140,6 +141,24 @@ app.get("/api/availability", async (req, res) => {
 app.get("/api/coaches/:train", async (req, res) => {
   try {
     res.json(await live.coachLayout(req.params.train));
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+// Where the train should be now, from the timetable: GET /api/position/12951
+app.get("/api/position/:no", (req, res) => {
+  const t = trainByNo.get(req.params.no);
+  if (!t) return res.status(404).json({ error: "No train with number " + req.params.no });
+  res.json({ no: t.no, name: t.name, ...scheduledPosition(t, timetable.stations, coords) });
+});
+
+// Live running status (needs RAILRADAR_KEY): GET /api/live/12951?date=2026-12-07
+app.get("/api/live/:train", async (req, res) => {
+  try {
+    const r = await live.liveStatus(req.params.train, req.query.date);
+    if (r.current) r.current.coords = coords[r.current.code] || null;
+    res.json(r);
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
   }
