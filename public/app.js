@@ -92,7 +92,7 @@ function setupStationInput(id) {
   const render = () => {
     items = suggestStations(input.value); active = items.length ? 0 : -1;
     list.innerHTML = items.length
-      ? items.map((x) => '<li role="option" data-code="' + esc(x.code) + '"><span>' + esc(stations[x.code]) + '</span><small>' + esc(x.code) + '</small></li>').join("")
+      ? (input.value.trim() ? '' : '<li class="suggest-head" role="presentation">Popular stations</li>') + items.map((x) => '<li role="option" data-code="' + esc(x.code) + '"><span>' + esc(stations[x.code]) + '</span><small>' + esc(x.code) + '</small></li>').join("")
       : '<li class="none">No station matches "' + esc(input.value.trim()) + '"</li>';
     list.hidden = false; input.setAttribute("aria-expanded", "true"); highlight();
   };
@@ -120,12 +120,9 @@ async function init() {
   stations = list.reduce((map, station) => (map[station.code] = station.name, map), {});
   popularity = list.reduce((map, station) => (map[station.code] = station.trains || 0, map), {});
   fetch("/api/health").then((r) => r.json()).then((h) => {
-    document.querySelector(".live-pill").innerHTML = "<span></span> " + (h.data === "india" ? "All-India timetable" : "Demo timetable");
-    $("heroStats").innerHTML = "<div><b>" + h.stations.toLocaleString("en-IN") + "</b>stations</div><div><b>" + h.trains.toLocaleString("en-IN") + "</b>trains</div><div><b>≤ 2</b>changes per journey</div>";
+    $("heroStats").textContent = h.stations.toLocaleString("en-IN") + " stations · " + h.trains.toLocaleString("en-IN") + " trains · direct and connecting journeys";
   }).catch(() => {});
   const d = new Date(); d.setDate(d.getDate() + 1); $("date").value = isoDate(d);
-  const theme = localStorage.getItem("railmitra-theme");
-  if (theme === "dark" || (!theme && matchMedia("(prefers-color-scheme: dark)").matches)) document.body.classList.add("dark");
   setSortTab();
   renderQuickDates(); updateSavedCount();
 }
@@ -145,7 +142,64 @@ function renderQuickDates() {
       '<small>' + top + '</small><b>' + d.getDate() + '</b><span>' + d.toLocaleDateString("en-IN", { month: "short" }) + '</span></button>';
   }).join("");
   document.querySelectorAll(".date-chip").forEach((b) => b.onclick = () => { $("date").value = b.dataset.date; renderQuickDates(); $("search").requestSubmit(); });
+  if (chosen) $("dateText").textContent = new Date(chosen + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
+
+// Calendar for the journey date (the browser's own picker can't be styled).
+// Past days are disabled; arrow keys move, Enter picks, Escape closes.
+const calState = { view: null };
+const MONTHS_FMT = { month: "long", year: "numeric" };
+function renderCal(focusIso) {
+  const today = isoDate(new Date()), chosen = $("date").value, view = calState.view;
+  const first = new Date(view.getFullYear(), view.getMonth(), 1, 12);
+  const lead = (first.getDay() + 6) % 7; // Monday first
+  const days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+  const atStart = isoDate(first).slice(0, 7) <= today.slice(0, 7);
+  let cells = "";
+  for (let i = 0; i < lead; i++) cells += '<span></span>';
+  for (let d = 1; d <= days; d++) {
+    const dt = new Date(view.getFullYear(), view.getMonth(), d, 12), iso = isoDate(dt);
+    const cls = ["cal-day", iso === chosen && "selected", iso === today && "today", (dt.getDay() === 0 || dt.getDay() === 6) && "weekend"].filter(Boolean).join(" ");
+    cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"' + (iso < today ? ' disabled' : '') + ' tabindex="' + (iso === (focusIso || chosen) ? 0 : -1) + '" aria-label="' + dt.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }) + '"' + (iso === chosen ? ' aria-pressed="true"' : '') + '>' + d + '</button>';
+  }
+  const tomorrow = isoDate(new Date(Date.now() + 864e5));
+  $("cal").innerHTML = '<div class="cal-head"><button type="button" class="cal-nav" data-cal-nav="-1" aria-label="Previous month"' + (atStart ? ' disabled' : '') + '>‹</button><b>' + first.toLocaleDateString("en-IN", MONTHS_FMT) + '</b><button type="button" class="cal-nav" data-cal-nav="1" aria-label="Next month">›</button></div>' +
+    '<div class="cal-week">' + ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => '<span>' + w + '</span>').join("") + '</div>' +
+    '<div class="cal-grid">' + cells + '</div>' +
+    '<div class="cal-foot"><button type="button" data-day="' + today + '">Today</button><button type="button" data-day="' + tomorrow + '">Tomorrow</button></div>';
+  if (focusIso) { const b = $("cal").querySelector('[data-day="' + focusIso + '"].cal-day'); if (b) b.focus(); }
+}
+function openCal() {
+  const chosen = $("date").value || isoDate(new Date());
+  const d = new Date(chosen + "T12:00:00"); calState.view = new Date(d.getFullYear(), d.getMonth(), 1, 12);
+  $("cal").hidden = false; $("dateBtn").setAttribute("aria-expanded", "true"); renderCal(chosen);
+}
+function closeCal(focusBtn) {
+  if ($("cal").hidden) return;
+  $("cal").hidden = true; $("dateBtn").setAttribute("aria-expanded", "false");
+  if (focusBtn) $("dateBtn").focus();
+}
+$("dateBtn").addEventListener("click", () => ($("cal").hidden ? openCal() : closeCal()));
+$("cal").addEventListener("click", (e) => {
+  const nav = e.target.closest("[data-cal-nav]");
+  if (nav) { calState.view = new Date(calState.view.getFullYear(), calState.view.getMonth() + Number(nav.dataset.calNav), 1, 12); renderCal(); return; }
+  const day = e.target.closest("[data-day]");
+  if (day && !day.disabled) {
+    $("date").value = day.dataset.day; renderQuickDates(); closeCal(true);
+    if (lastData && resolveStation($("from").value) && resolveStation($("to").value)) $("search").requestSubmit();
+  }
+});
+$("cal").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeCal(true); return; }
+  const cur = e.target.closest(".cal-day"); if (!cur) return;
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!step) return;
+  e.preventDefault();
+  const next = new Date(cur.dataset.day + "T12:00:00"); next.setDate(next.getDate() + step);
+  const iso = isoDate(next); if (iso < isoDate(new Date())) return;
+  if (next.getMonth() !== calState.view.getMonth()) calState.view = new Date(next.getFullYear(), next.getMonth(), 1, 12);
+  renderCal(iso);
+});
+document.addEventListener("mousedown", (e) => { if (!e.target.closest(".seg-date")) closeCal(); });
 
 $("swap").onclick = () => { const a = $("from").value; $("from").value = $("to").value; $("to").value = a; };
 $("advancedToggle").onclick = () => {
@@ -153,25 +207,63 @@ $("advancedToggle").onclick = () => {
   $("advancedToggle").setAttribute("aria-expanded", open);
   $("advancedToggle").innerHTML = (open ? "Fewer" : "More") + ' options <span>' + (open ? "－" : "＋") + '</span>';
 };
-$("themeBtn").onclick = () => { document.body.classList.toggle("dark"); localStorage.setItem("railmitra-theme", document.body.classList.contains("dark") ? "dark" : "light"); };
 function setSortTab() { document.querySelectorAll("[data-sort]").forEach((b) => b.classList.toggle("active", b.dataset.sort === $("sortBy").value)); }
 document.querySelectorAll("[data-sort]").forEach((b) => b.onclick = () => {
   $("sortBy").value = b.dataset.sort; setSortTab();
   if (lastData) $("search").requestSubmit();
 });
 $("printBtn").onclick = () => window.print();
-$("savedBtn").onclick = () => { $("savedPanel").hidden = !$("savedPanel").hidden; renderSaved(); };
-$("clearSaved").onclick = () => { storeSaved([]); updateSavedCount(); renderSaved(); };
-function updateSavedCount() { $("savedCount").textContent = saved().length; }
+// Saved journeys open as a panel under the heart in the nav.
+$("savedBtn").onclick = () => { const open = $("savedPanel").hidden; $("savedPanel").hidden = !open; $("savedBtn").setAttribute("aria-expanded", open); if (open) renderSaved(); };
+document.addEventListener("mousedown", (e) => { if (!$("savedPanel").hidden && !e.target.closest("#savedPanel, #savedBtn")) { $("savedPanel").hidden = true; $("savedBtn").setAttribute("aria-expanded", "false"); } });
+$("clearSaved").onclick = () => { storeSaved([]); updateSavedCount(); renderSaved(); syncSaveButtons(); toast("Saved journeys cleared"); };
+function updateSavedCount() { const n = saved().length; $("savedCount").textContent = n; $("savedCount").dataset.count = n; }
 
+// Saved journeys as small tickets: codes, date, times, fare; open or remove.
 function renderSaved() {
+  const list = saved(), today = isoDate(new Date());
+  const head = '<div class="sv-head"><span>Saved journeys' + (list.length ? ' <b>' + list.length + '</b>' : '') + '</span>' + (list.length ? '<button type="button" class="sv-clear" data-sv-clear>Clear all</button>' : '') + '</div>';
+  if (!list.length) {
+    $("savedPanel").innerHTML = head + '<div class="sv-empty"><span class="sv-empty-icon" aria-hidden="true">♡</span><b>No saved journeys yet</b><span>Tap the heart on any journey to keep it here for later.</span></div>';
+    return;
+  }
+  $("savedPanel").innerHTML = head + '<ul class="sv-list">' + list.map((x, i) => {
+    const r = x.route || {}, past = x.date < today;
+    const day = new Date(x.date + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+    const times = r.depart && r.arrive ? esc(r.depart.time) + ' → ' + esc(r.arrive.time) + (r.arrive.dayOffset ? '<sup>+' + r.arrive.dayOffset + 'd</sup>' : '') : '';
+    return '<li class="sv-item' + (past ? ' past' : '') + '">' +
+      '<button type="button" class="sv-open" data-load="' + i + '" aria-label="Open ' + esc(x.from) + ' to ' + esc(x.to) + ' on ' + day + '">' +
+        '<span class="sv-codes">' + esc(x.fromCode || "") + '<i></i>' + esc(x.toCode || "") + (r.changes != null ? '<em>' + (r.changes ? r.changes + ' change' + (r.changes > 1 ? 's' : '') : 'Direct') + '</em>' : '') + '</span>' +
+        '<span class="sv-names">' + esc(x.from) + ' → ' + esc(x.to) + '</span>' +
+        '<span class="sv-meta"><span class="sv-date">' + day + (past ? ' · Past' : '') + '</span>' + (times ? '<span>' + times + '</span>' : '') +
+          (r.durationText ? '<span>' + esc(r.durationText) + '</span>' : '') + '</span>' +
+      '</button>' +
+      '<div class="sv-side">' + (r.fareEstimate ? '<b>₹' + r.fareEstimate + '</b>' : '') +
+        '<button type="button" class="sv-del" data-del="' + i + '" aria-label="Remove this journey" title="Remove">×</button></div></li>';
+  }).join("") + '</ul>';
+}
+$("savedPanel").addEventListener("click", (e) => {
   const list = saved();
-  $("savedPanel").innerHTML = list.length
-    ? '<p>Saved journeys</p>' + list.map((x, i) => '<div class="saved-item"><span>' + esc(x.from) + ' → ' + esc(x.to) + ' · ' + esc(x.date) + '</span><button type="button" class="clear-btn" data-load="' + i + '">Load</button></div>').join("")
-    : '<p>No saved journeys yet.</p>';
-  document.querySelectorAll("[data-load]").forEach((b) => b.onclick = () => {
-    const x = list[Number(b.dataset.load)]; $("from").value = x.fromCode ? stationLabel(x.fromCode) : $("from").value;
-    $("to").value = x.toCode ? stationLabel(x.toCode) : $("to").value; $("date").value = x.date; $("search").requestSubmit();
+  const del = e.target.closest("[data-del]"), open = e.target.closest("[data-load]"), clear = e.target.closest("[data-sv-clear]");
+  if (clear) { storeSaved([]); updateSavedCount(); renderSaved(); syncSaveButtons(); return; }
+  if (del) { list.splice(Number(del.dataset.del), 1); storeSaved(list); updateSavedCount(); renderSaved(); syncSaveButtons(); return; }
+  if (open) {
+    const x = list[Number(open.dataset.load)];
+    if (x.fromCode) $("from").value = stationLabel(x.fromCode);
+    if (x.toCode) $("to").value = stationLabel(x.toCode);
+    $("date").value = x.date; renderQuickDates();
+    pendingJourney = x.route ? x.route.rank : null;
+    $("savedPanel").hidden = true; $("savedBtn").setAttribute("aria-expanded", "false");
+    $("search").requestSubmit();
+  }
+});
+// Keep the hearts on the result cards in step with the saved list.
+function syncSaveButtons() {
+  if (!lastData) return;
+  const keys = saved().map((x) => x.key);
+  document.querySelectorAll("[data-save]").forEach((b) => {
+    const on = keys.includes(lastData.from + '-' + lastData.to + '-' + lastData.date + '-' + b.dataset.save);
+    b.classList.toggle("saved", on); b.textContent = on ? "♥" : "♡"; b.setAttribute("aria-pressed", on);
   });
 }
 
@@ -182,7 +274,8 @@ function saveRoute(route) {
   const existing = list.findIndex((x) => x.key === key);
   if (existing >= 0) list.splice(existing, 1);
   else list.unshift({ key, from: stations[fromCode], to: stations[toCode], fromCode, toCode, date: $("date").value, route });
-  storeSaved(list.slice(0, 12)); updateSavedCount(); renderResults(lastData);
+  storeSaved(list.slice(0, 12)); updateSavedCount();
+  return existing < 0;
 }
 
 $("search").onsubmit = async (e) => {
@@ -191,23 +284,31 @@ $("search").onsubmit = async (e) => {
   const bad = !fromCode ? $("from").value : !toCode ? $("to").value : null;
   if (bad !== null) {
     $("status").textContent = stationProblem(bad);
-    $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; $("toolbar").hidden = true; $("flex").hidden = true; return;
+    $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; $("toolbar").hidden = true; $("flex").hidden = true; showResults(); return;
   }
   $("from").value = stationLabel(fromCode); $("to").value = stationLabel(toCode);
   const params = new URLSearchParams({ from: fromCode, to: toCode, date: $("date").value, sortBy: $("sortBy").value, maxChanges: $("maxChanges").value });
   if ($("arriveBy").value) params.set("arriveBy", $("arriveBy").value);
   $("status").textContent = "Finding the best connections..."; $("status").className = "";
-  $("eyebrowResult").textContent = "SEARCHING"; $("results").innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+  $("eyebrowResult").textContent = "SEARCHING";
+  if (lastData && $("results").querySelector(".route")) $("results").classList.add("busy");
+  else $("results").innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
   document.querySelector(".primary").classList.add("loading");
   try {
     const res = await fetch("/api/search?" + params); const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Search failed");
-    lastData = data; renderResults(data); renderQuickDates();
-    $("shareBtn").hidden = false; $("shareBtn").dataset.link = location.origin + "/?" + new URLSearchParams({ from: fromCode, to: toCode, date: $("date").value });
+    lastData = data; renderResults(data); renderQuickDates(); showResults();
+    $("shareBtn").hidden = false;
     if (data.count) loadFlex(data); else $("flex").hidden = true;
-  } catch (err) { $("status").textContent = err.message; $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; }
-  finally { document.querySelector(".primary").classList.remove("loading"); }
+  } catch (err) { $("status").textContent = err.message; $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; showResults(); }
+  finally { document.querySelector(".primary").classList.remove("loading"); $("results").classList.remove("busy"); }
 };
+
+// The hero becomes a search band, so the results sit right under it.
+function showResults() {
+  document.body.classList.add("searched");
+  if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "smooth" });
+}
 
 function clock(c) { return esc(c.time) + (c.dayOffset > 0 ? ' <small>+' + c.dayOffset + 'd</small>' : ''); }
 
@@ -260,19 +361,19 @@ async function runLive(btn) {
 $("results").addEventListener("click", (e) => { const b = e.target.closest(".live-box .live-btn"); if (b) runLive(b); });
 const classChips = (leg) => leg.classes.map((c) => '<span class="cls" title="' + esc(c.name) + '">' + esc(c.code) + '</span>').join("");
 // Fare and usual crowd for every class of a train, cheapest first.
+const fareRows = (t) => [...t.classes].sort((a, b) => a.fare - b.fare).map((c) => '<div class="fare-row"><span class="cls">' + esc(c.code) + '</span><span class="fare-name">' + esc(c.name) + '</span><b>₹' + c.fare + '</b>' + crowdPill(c.crowd) + '</div>').join("");
 const classTable = (t, title) => !t.classes.some((c) => c.fare != null) ? '' :
-  '<div class="fare-table"><div class="fare-head"><span>' + esc(title) + '</span>' + (t.km ? '<small>about ' + t.km + ' km</small>' : '') + '</div>' +
-  [...t.classes].sort((a, b) => a.fare - b.fare).map((c) => '<div class="fare-row"><span class="cls">' + esc(c.code) + '</span><span class="fare-name">' + esc(c.name) + '</span><b>₹' + c.fare + '</b>' + crowdPill(c.crowd) + '</div>').join("") + '</div>';
+  '<div class="fare-table"><div class="fare-head"><span>' + esc(title) + '</span>' + (t.km ? '<small>about ' + t.km + ' km</small>' : '') + '</div>' + fareRows(t) + '</div>';
 // Usual coach order from the engine, with pantry car and food on board.
 const COACH_NAMES = { "1A": "First AC", "2A": "AC 2-tier", "3A": "AC 3-tier", "3E": "AC 3 Economy", EC: "Executive Chair Car", CC: "AC Chair Car", SL: "Sleeper", "2S": "Second Sitting", GN: "General (unreserved)" };
 const KIND_NAMES = { pantry: "Pantry car (kitchen)", guard: "Guard, luggage and divyang coach", power: "Power car (generator)" };
 function coachStrip(t) {
   const c = t.coaches; if (!c) return '';
   const local = c.rake.every((x) => x.cls === "GN") && !c.rake.some((x) => x.kind);
-  const coach = (x, i) => '<span class="coach ' + (x.kind ? 'k-' + x.kind : 'c-' + x.cls) + '" title="Coach ' + (i + 1) + ': ' + esc(x.code) + ' · ' + esc(x.kind ? KIND_NAMES[x.kind] : COACH_NAMES[x.cls]) + '">' + (x.kind === "pantry" ? '🍽<br>' : '') + esc(x.code) + '</span>';
+  const coach = (x, i) => '<span class="coach ' + (x.kind ? 'k-' + x.kind : 'c-' + x.cls) + '" title="Coach ' + (i + 1) + ': ' + esc(x.code) + ' · ' + esc(x.kind ? KIND_NAMES[x.kind] : COACH_NAMES[x.cls]) + '">' + '' + esc(x.code) + '</span>';
   const order = ["1A", "2A", "3A", "3E", "EC", "CC", "SL", "2S", "GN"].filter((k) => c.counts[k]);
   return '<div class="rake-box"><div class="rake-head"><b>Coach layout</b><small>' + c.total + ' coaches · usual order from the ' + (local ? 'front' : 'engine') + '</small>' +
-    '<span class="pantry ' + (c.pantry ? 'yes' : 'no') + '">' + (c.pantry ? '🍽 Pantry car' : 'No pantry car') + '</span></div>' +
+    '<span class="pantry ' + (c.pantry ? 'yes' : 'no') + '">' + (c.pantry ? 'Pantry car' : 'No pantry car') + '</span></div>' +
     '<div class="rake"><span class="coach loco" title="' + (local ? 'Front of the train' : 'Engine') + '">' + (local ? '▶' : '🚆') + '</span>' + c.rake.map(coach).join("") + '</div>' +
     '<div class="rake-legend">' + order.map((k) => '<span><i class="coach c-' + k + '"></i>' + c.counts[k] + ' × ' + esc(COACH_NAMES[k]) + '</span>').join("") +
     (c.pantry ? '<span><i class="coach k-pantry"></i>Pantry</span>' : '') + '</div>' +
@@ -286,7 +387,7 @@ function crowdBoard(routes) {
   const list = [...seen.values()].sort((a, b) => b.crowd.level - a.crowd.level || a.trainNo.localeCompare(b.trainNo));
   return '<details class="crowd-board"><summary>Crowd by train <small>' + list.length + ' train' + (list.length > 1 ? 's' : '') + ', most crowded first</small></summary>' +
     list.map((l) => '<div class="cb-row"><b>' + esc(l.trainNo) + '</b><span>' + esc(l.trainName) + '<small>' + esc(l.trainType) + ' · ' + esc(l.crowd.note) + '</small></span>' + crowdPill(l.crowd) + '</div>').join("") +
-    '<p class="est-note">Estimated from train type, class mix, rush hours and weekend travel. Not live data.</p></details>';
+    '</details>';
 }
 
 // Running days: weekday 0=Sun..6=Sat, shown Monday first.
@@ -303,7 +404,7 @@ function haltList(halts) {
   const mid = halts.slice(1, -1);
   if (!mid.length) return '<p class="halts-none">Non-stop between these stations</p>';
   return '<details class="halts"><summary>' + mid.length + ' stop' + (mid.length > 1 ? 's' : '') + ' in between</summary><ol>' +
-    mid.map((h) => '<li><span class="t">' + (h.arr ? clock(h.arr) : '') + '</span><span>' + name(h.station) + ' <small>' + esc(h.station) + '</small></span></li>').join("") + '</ol></details>';
+    mid.map((h) => '<li><span class="t">' + (h.arr ? clock(h.arr) : '') + '</span><span>' + name(h.station) + ' <small class="stn-code">' + esc(h.station) + '</small></span></li>').join("") + '</ol></details>';
 }
 
 function toast(msg) {
@@ -322,14 +423,36 @@ function loadLeaflet() {
     document.head.append(css, js);
   }));
 }
-const LEG_COLORS = ["#2347b8", "#f26b1d", "#15803d"];
+const LEG_COLORS = ["#4f46e5", "#f26b1d", "#0d9488", "#db2777"];
+// Quiet grey basemap (Esri, no key needed) that follows the light/dark theme,
+// with place names on a separate layer so the train lines stay readable.
+const addTiles = (map) => {
+  const attribution = "Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors";
+  if (!document.body.classList.contains("dark")) { // colourful street map
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 17, attribution }).addTo(map); return;
+  }
+  const base = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_";
+  L.tileLayer(base + "Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution }).addTo(map);
+  L.tileLayer(base + "Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, pane: "overlayPane", opacity: .9 }).addTo(map);
+};
+const pinIcon = (label, color, ring) => L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13],
+  html: '<span class="map-pin' + (ring ? ' ring' : '') + '" style="--c:' + color + '">' + label + '</span>' });
+// Teardrop pins for the start, each change and the end of a journey, each
+// with a label card: what happens there, the station and the time.
+const PIN_GLYPH = {
+  start: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14M9 20l-2 2M15 20l2 2"/></svg>',
+  change: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>',
+  end: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>'
+};
+const stopPin = (kind) => L.divIcon({ className: "", iconSize: [34, 44], iconAnchor: [17, 42], html: '<span class="tear-pin ' + kind + '"><i>' + PIN_GLYPH[kind] + '</i></span>' });
+const tClock = (c) => c.time + (c.dayOffset ? ' <sup>+' + c.dayOffset + 'd</sup>' : '');
 // legs: [{label, halts: [{station, arr, dep}]}]
 async function drawMap(el, legs, coordsOf) {
   el.hidden = false; el.innerHTML = '<span class="live-hint">Loading map…</span>';
   try { await loadLeaflet(); } catch (err) { el.innerHTML = '<span class="live-err">' + esc(err.message) + '</span>'; return; }
   el.innerHTML = "";
   const map = L.map(el, { scrollWheelZoom: false });
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+  addTiles(map);
   const all = [];
   legs.forEach((leg, i) => {
     const color = LEG_COLORS[i % LEG_COLORS.length];
@@ -346,6 +469,87 @@ async function drawMap(el, legs, coordsOf) {
   });
   if (all.length) map.fitBounds(all, { padding: [24, 24] });
 }
+// Journey map beside the ticket carousel: every train's line, with the
+// shown ticket's train highlighted and framed.
+const journeyMaps = new Map(); // route rank -> { map, legs: [{ line, glow, marks, bounds }] }
+async function drawJourneyMap(rank) {
+  const route = lastData.routes.find((r) => r.rank === rank), el = $("map-" + rank);
+  if (!route || !el || journeyMaps.has(rank)) return;
+  journeyMaps.set(rank, null);
+  try { await loadLeaflet(); } catch (err) { el.innerHTML = '<span class="live-err">' + esc(err.message) + '</span>'; journeyMaps.delete(rank); return; }
+  el.innerHTML = "";
+  const map = L.map(el, { scrollWheelZoom: false, zoomControl: false, attributionControl: true });
+  L.control.zoom({ position: "topleft" }).addTo(map);
+  addTiles(map);
+  const coordsOf = (c) => lastData.coords[c];
+  const legs = route.legs.map((leg, i) => {
+    const color = LEG_COLORS[i % LEG_COLORS.length];
+    const pts = leg.halts.map((h) => coordsOf(h.station)).filter(Boolean);
+    const glow = L.polyline(pts, { color, weight: 12, opacity: 0, lineCap: "round" }).addTo(map);
+    const line = L.polyline(pts, { color, weight: 4, opacity: .9, lineCap: "round", lineJoin: "round" }).addTo(map);
+    line.on("click", () => goTicket(rank, i));
+    const marks = leg.halts.slice(1, -1).map((h) => { const c = coordsOf(h.station); return c && L.circleMarker(c, { radius: 3, color, weight: 2, fillColor: "#fff", fillOpacity: 1 }).bindTooltip(esc(stations[h.station] || h.station) + (h.arr ? " · " + h.arr.time : "")).addTo(map); }).filter(Boolean);
+    return { line, glow, marks, color, bounds: pts.length ? L.latLngBounds(pts) : null };
+  });
+  // Start, change and end pins with label cards.
+  const pins = [];
+  route.path.forEach((code, k) => {
+    const c = coordsOf(code); if (!c) return;
+    const last = k === route.path.length - 1, kind = k === 0 ? "start" : last ? "end" : "change";
+    const stn = esc(stations[code] || code);
+    const body = kind === "start" ? '<em>Start</em><b>' + stn + '</b><span>Departs ' + tClock(route.legs[0].dep) + '</span>'
+      : kind === "end" ? '<em>End</em><b>' + stn + '</b><span>Arrives ' + tClock(route.legs[route.legs.length - 1].arr) + '</span>'
+      : '<em>Change ' + k + '</em><b>' + stn + '</b><span>' + tClock(route.legs[k - 1].arr) + ' → ' + tClock(route.legs[k].dep) + ' · ' + esc(route.waits[k - 1].text) + ' wait</span>';
+    const m = L.marker(c, { icon: stopPin(kind), zIndexOffset: 1000 + k })
+      .bindTooltip(body, { permanent: true, direction: k % 2 ? "left" : "right", offset: [k % 2 ? -14 : 14, -24], className: "stop-tip " + kind, opacity: 1 }).addTo(map);
+    m.on("mouseover", () => m.getTooltip().getElement()?.classList.add("peek"));
+    m.on("mouseout", () => m.getTooltip().getElement()?.classList.remove("peek"));
+    pins[k] = m;
+  });
+  journeyMaps.set(rank, { map, legs, pins });
+  const all = legs.filter((l) => l.bounds).map((l) => l.bounds);
+  if (all.length) map.fitBounds(all.reduce((a, b) => a.extend(b), L.latLngBounds(all[0].getSouthWest(), all[0].getNorthEast())), { padding: [30, 30] });
+  setMapLeg(rank, currentTicket(rank), false);
+}
+function setMapLeg(rank, i, animate = true) {
+  const jm = journeyMaps.get(rank); if (!jm) return;
+  jm.legs.forEach((l, k) => {
+    const on = k === i;
+    l.line.setStyle({ weight: on ? 6 : 3, opacity: on ? 1 : .35, dashArray: on ? null : "6 8" });
+    l.glow.setStyle({ opacity: on ? .18 : 0 });
+    l.marks.forEach((m) => m.setStyle({ opacity: on ? 1 : .3, fillOpacity: on ? 1 : .3 }));
+    if (on) l.line.bringToFront();
+  });
+  // Label only the two stations of the shown train; others on hover.
+  (jm.pins || []).forEach((m, k) => { const el = m && m.getTooltip().getElement(); if (el) el.classList.toggle("dim", k !== i && k !== i + 1); if (m) m.setZIndexOffset(k === i || k === i + 1 ? 2000 : 1000); });
+  const b = jm.legs[i] && jm.legs[i].bounds;
+  if (b) jm.map.flyToBounds(b, { padding: [40, 40], maxZoom: 10, duration: animate ? .8 : 0 });
+}
+
+// Ticket carousel: one train at a time, arrows, dots, keys and swipe.
+const currentTicket = (rank) => Number(($("tickets-" + rank) || {}).dataset?.index || 0);
+function goTicket(rank, i) {
+  const box = $("tickets-" + rank); if (!box) return;
+  const tickets = box.querySelectorAll(".ticket"), n = tickets.length;
+  i = Math.max(0, Math.min(n - 1, i));
+  box.dataset.index = i;
+  box.querySelector(".tk-track").style.transform = "translateX(" + (-100 * i) + "%)";
+  tickets.forEach((t, k) => { t.setAttribute("aria-hidden", k !== i); t.inert = k !== i; });
+  box.querySelector(".tk-viewport").style.height = tickets[i].offsetHeight + "px";
+  box.querySelector('[data-tk="-1"]').disabled = i === 0;
+  box.querySelector('[data-tk="1"]').disabled = i === n - 1;
+  box.querySelector(".tk-count b").textContent = i + 1;
+  box.querySelectorAll(".tk-dot").forEach((d, k) => { d.classList.toggle("on", k === i); d.setAttribute("aria-current", k === i); });
+  const legend = $("legend-" + rank);
+  if (legend) legend.querySelectorAll("[data-leg]").forEach((b, k) => b.classList.toggle("on", k === i));
+  setMapLeg(rank, i);
+}
+function fitTicketHeight(rank) {
+  const box = $("tickets-" + rank); if (!box) return;
+  const t = box.querySelectorAll(".ticket")[currentTicket(rank)];
+  if (t) box.querySelector(".tk-viewport").style.height = t.offsetHeight + "px";
+}
+
 function toggleMap(btn, legs, coordsOf) {
   const el = btn.closest(".route, .train-card").querySelector(".map");
   if (!el.hidden) { el.hidden = true; btn.textContent = "Show on map"; return; }
@@ -368,6 +572,12 @@ function downloadIcs(route, data) {
   a.download = "railmitra-" + data.from + "-" + data.to + "-" + data.date + ".ics"; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+const WA_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2.5a9.4 9.4 0 0 0-8.1 14.2L2.6 21.5l4.9-1.3A9.4 9.4 0 1 0 12 2.5Zm0 1.7a7.7 7.7 0 1 1-3.9 14.3l-.3-.2-2.9.8.8-2.8-.2-.3A7.7 7.7 0 0 1 12 4.2Zm-3.2 3.6c-.2 0-.5 0-.7.3-.3.3-1 .9-1 2.3s1 2.7 1.2 2.9c.1.2 2 3.1 4.9 4.3 2.4 1 2.9.8 3.4.7.5 0 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4l-.6-.4-1.9-.9c-.3-.1-.4-.1-.6.1l-.9 1.1c-.2.2-.3.2-.6.1a6.3 6.3 0 0 1-3.1-2.7c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.5l-.9-2c-.2-.5-.4-.5-.6-.5h-.5Z"/></svg>';
+const TRAIN_ICON = '<svg class="tk-train" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14M9 20l-2 2M15 20l2 2M8.5 13.5v.01M15.5 13.5v.01"/></svg>';
+// Share and WhatsApp icon buttons for a journey (card and map).
+const journeyIcons = (route) => '<button type="button" class="ic-btn ic-wa" data-wa-route="' + route.rank + '" title="Send on WhatsApp" aria-label="Send this journey on WhatsApp">' + WA_ICON + '</button>' +
+  '<button type="button" class="ic-btn ic-share" data-share-route="' + route.rank + '" title="Share journey" aria-label="Share this journey">' + SHARE_ICON + '</button>';
+const SHARE_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>';
 function whatsappLink(route, data) {
   const lines = ["RailMitra journey: " + stations[data.from] + " → " + stations[data.to] + " (" + shortDate(data.date) + ")"];
   route.legs.forEach((l, i) => lines.push((i + 1) + ") " + l.trainNo + " " + l.trainName + ": " + (stations[l.from] || l.from) + " " + l.dep.time + (l.dep.dayOffset ? " (+" + l.dep.dayOffset + "d)" : "") + " → " + (stations[l.to] || l.to) + " " + l.arr.time + (l.arr.dayOffset ? " (+" + l.arr.dayOffset + "d)" : "")));
@@ -401,16 +611,94 @@ $("flex").addEventListener("click", (e) => {
 });
 
 $("results").addEventListener("click", (e) => {
-  const map = e.target.closest("[data-map]"), ics = e.target.closest("[data-ics]");
-  if (map && lastData) {
-    const route = lastData.routes.find((r) => r.rank === Number(map.dataset.map));
-    toggleMap(map, route.legs.map((l) => ({ label: l.trainNo + " " + l.trainName, halts: l.halts })), (c) => lastData.coords[c]);
+  const ics = e.target.closest("[data-ics]"), shareR = e.target.closest("[data-share-route]");
+  if (shareR && lastData) shareJourney(lastData.routes.find((r) => r.rank === Number(shareR.dataset.shareRoute)));
+  const wa = e.target.closest("[data-wa-route]");
+  if (wa && lastData) { const route = lastData.routes.find((r) => r.rank === Number(wa.dataset.waRoute)); window.open("https://wa.me/?text=" + encodeURIComponent(journeyText(route) + "\n" + searchUrl({ j: route.rank })), "_blank", "noopener"); }
+  const box = e.target.closest(".tk-box, .map-pane");
+  if (box) {
+    const rank = Number((box.closest(".journey-split").querySelector(".tk-box")).dataset.rank);
+    const step = e.target.closest("[data-tk]"), go = e.target.closest("[data-go], [data-leg]");
+    if (step) goTicket(rank, currentTicket(rank) + Number(step.dataset.tk));
+    else if (go) goTicket(rank, Number(go.dataset.go ?? go.dataset.leg));
   }
   if (ics && lastData) downloadIcs(lastData.routes.find((r) => r.rank === Number(ics.dataset.ics)), lastData);
 });
 
+const CHEVRON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const SORT_LABELS = { smart: "Smartest", duration: "Fastest", changes: "Fewest changes", arrival: "Earliest arrival", wait: "Least waiting", fare: "Cheapest", crowd: "Least crowded" };
+// Sort tabs double as the summary: each shows the best value for its sort.
+function setSortValues(routes) {
+  const min = (f) => Math.min(...routes.map(f));
+  const fewest = min((r) => r.changes), firstIn = routes.find((r) => r.arriveAbs === min((x) => x.arriveAbs));
+  const values = routes.length ? {
+    smart: routes[0].durationText + " · ₹" + routes[0].fareEstimate, duration: routes.find((r) => r.durationMin === min((x) => x.durationMin)).durationText,
+    changes: fewest === 0 ? "Direct" : fewest + " change" + (fewest > 1 ? "s" : ""), arrival: firstIn.arrive.time + (firstIn.arrive.dayOffset ? " +" + firstIn.arrive.dayOffset + "d" : ""),
+    wait: min((r) => r.waitMin) === 0 ? "No wait" : routes.find((r) => r.waitMin === min((x) => x.waitMin)).waitText, fare: "₹" + min((r) => r.fareEstimate),
+    crowd: ["Low", "Moderate", "High", "Very high"][min((r) => r.crowdLevel)] + " crowd"
+  } : {};
+  document.querySelectorAll("[data-sort]").forEach((b) => { b.innerHTML = '<span>' + SORT_LABELS[b.dataset.sort] + '</span>' + (values[b.dataset.sort] ? '<small>' + esc(values[b.dataset.sort]) + '</small>' : ''); });
+}
+
+const runsText = (days) => CAL_ICON + (days.length === 7 ? 'Runs daily' : 'Runs ' + daysText(days));
+
+// One train of a journey: header, times, then Fares / Coaches / Live seats tabs.
+function legCard(leg, date, pre = "") {
+  const tabs = [["fares", "Fares"], ["coaches", "Coaches"]];
+  return '<div class="leg">' + pre + '<div class="leg-head"><span class="leg-no">' + esc(leg.trainNo) + '</span>' +
+    '<div class="leg-title"><strong>' + esc(leg.trainName) + '</strong><small>' + esc(leg.trainType) + ' · ' + esc(leg.durationText) + (leg.km ? ' · about ' + leg.km + ' km' : '') + '</small></div>' + crowdPill(leg.crowd) + '</div>' +
+    '<div class="leg-meta"><span class="' + (leg.days.length === 7 ? 'ok' : '') + '">' + runsText(leg.days) + '</span>' +
+    (leg.coaches ? '<span class="' + (leg.coaches.pantry ? 'ok' : '') + '">' + (leg.coaches.pantry ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-2 2-3 5-3 8h3v10"/></svg>' + 'Pantry car' : 'No pantry car') + '</span>' : '') + '</div>' +
+    '<div class="leg-times"><div class="stop"><span class="t">' + clock(leg.dep) + '</span><span class="s">' + name(leg.from) + '<small class="stn-board">' + esc(leg.from) + '</small></span></div>' + haltList(leg.halts) +
+    '<div class="stop end-stop"><span class="t">' + clock(leg.arr) + '</span><span class="s">' + name(leg.to) + '<small class="stn-board">' + esc(leg.to) + '</small></span></div></div>' +
+    '<div class="leg-tabs" role="tablist">' + tabs.map(([k, label], i) => '<button type="button" role="tab" data-tab="' + k + '" aria-selected="' + (i === 0) + '"' + (i === 0 ? ' class="active"' : '') + '>' + label + '</button>').join("") + '</div>' +
+    '<div class="leg-panel active" data-panel="fares">' + (leg.classes.some((c) => c.fare != null) ? '<div class="fare-list">' + fareRows(leg) + '</div>' : '') + '</div>' +
+    '<div class="leg-panel" data-panel="coaches">' + coachStrip(leg) + '</div></div>';
+}
+
+function routeCard(route, data, n, isSaved) {
+  const first = route.path[0], last = route.path[route.path.length - 1];
+  // Proportional track: solid = riding, dashed = waiting at a change station.
+  const track = route.legs.map((leg, i) => (i > 0 ? '<i class="seg wait" style="flex:' + route.waits[i - 1].minutes + '"></i>' : '') + '<i class="seg ride" style="flex:' + leg.durationMin + '"></i>').join("");
+  const via = route.changes ? 'via ' + route.path.slice(1, -1).map(name).join(' · ') : 'Direct train';
+  const tags = (route.recommended ? '<span class="tag best">Best match</span>' : '') + (route.changes ? '<span class="tag">' + route.changes + ' change' + (route.changes > 1 ? 's' : '') + '</span>' : '<span class="tag direct">Direct</span>');
+  const trains = route.legs.map((leg) => '<span class="train-chip"><b>' + esc(leg.trainNo) + '</b><span>' + esc(leg.trainName) + '</span>' + (leg.days.length < 7 ? '<u>' + esc(daysText(leg.days)) + '</u>' : '') + '</span>').join('<i class="chip-sep" aria-hidden="true">→</i>');
+  const worst = route.legs.reduce((a, l) => (l.crowd.level > a.crowd.level ? l : a), route.legs[0]).crowd;
+  const legCount = route.legs.length, r = route.rank;
+  const tickets = route.legs.map((leg, i) => {
+    const color = LEG_COLORS[i % LEG_COLORS.length];
+    // Boarding-pass stub: big station codes joined by a track with the train on it.
+    const pre = '<div class="tk-head" style="--c:' + color + '">' +
+      '<div class="tk-meta"><span class="tk-num">Train ' + (i + 1) + ' of ' + legCount + '</span>' + (i > 0 && route.waits[i - 1] ? '<em>after ' + esc(route.waits[i - 1].text) + ' wait</em>' : '') + '</div>' +
+      '<div class="tk-pass"><div class="tk-end"><b>' + esc(leg.from) + '</b><span>' + name(leg.from) + '</span><i>' + clock(leg.dep) + '</i></div>' +
+      '<div class="tk-line" aria-hidden="true"><span class="tk-rail"></span>' + TRAIN_ICON + '<small>' + esc(leg.durationText) + '</small></div>' +
+      '<div class="tk-end to"><b>' + esc(leg.to) + '</b><span>' + name(leg.to) + '</span><i>' + clock(leg.arr) + '</i></div></div></div>';
+    return '<section class="ticket" aria-roledescription="slide" aria-label="Train ' + (i + 1) + ' of ' + legCount + '"' + (i ? ' aria-hidden="true" inert' : '') + '>' + legCard(leg, data.date, pre) + '</section>';
+  }).join("");
+  const legend = route.legs.map((leg, i) => '<button type="button" data-leg="' + i + '" class="' + (i ? '' : 'on') + '" style="--c:' + LEG_COLORS[i % LEG_COLORS.length] + '"><i></i><b>' + esc(leg.trainNo) + '</b> ' + esc(leg.from) + ' → ' + esc(leg.to) + '</button>').join("");
+  const details = '<div class="journey-split">' +
+    '<div class="tk-box" id="tickets-' + r + '" data-index="0" data-rank="' + r + '" aria-roledescription="carousel" aria-label="Trains in this journey">' +
+      '<div class="tk-viewport"><div class="tk-track">' + tickets + '</div></div>' +
+      '<div class="tk-nav"><button type="button" class="tk-arrow" data-tk="-1" aria-label="Previous train" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>' +
+      '<div class="tk-mid"><span class="tk-count">Train <b>1</b> of ' + legCount + '</span><span class="tk-dots">' + route.legs.map((_, i) => '<button type="button" class="tk-dot' + (i ? '' : ' on') + '" data-go="' + i + '" aria-label="Train ' + (i + 1) + '" style="--c:' + LEG_COLORS[i % LEG_COLORS.length] + '"></button>').join("") + '</span></div>' +
+      '<button type="button" class="tk-arrow" data-tk="1" aria-label="Next train"' + (legCount === 1 ? ' disabled' : '') + '><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></div>' +
+    '<div class="map-pane"><div class="jmap" id="map-' + r + '"><span class="live-hint">Loading map…</span></div>' +
+      '<div class="map-tools">' + journeyIcons(route) + '<button type="button" class="ic-btn" data-ics="' + route.rank + '" title="Add to calendar" aria-label="Add to calendar">' + CAL_ICON + '</button></div>' +
+      '<div class="map-legend" id="legend-' + r + '">' + legend + '</div></div></div>';
+  return '<article class="route' + (route.recommended ? ' featured' : '') + '" style="animation-delay:' + n * 45 + 'ms"><div class="route-main"><div class="route-content">' +
+    '<div class="route-top">' + tags + '<span class="card-icons">' + journeyIcons(route) + '<button class="save-route' + (isSaved ? ' saved' : '') + '" data-save="' + route.rank + '" title="Save journey" aria-label="Save journey" aria-pressed="' + isSaved + '">' + (isSaved ? '♥' : '♡') + '</button></span></div>' +
+    '<div class="journey"><div class="end"><div class="time">' + clock(route.depart) + '</div><div class="code">' + esc(first) + '</div><div class="name">' + name(first) + '</div></div>' +
+    '<div class="track-wrap"><div class="dur">' + esc(route.durationText) + '</div><div class="track">' + track + '</div><div class="via">' + via + '</div></div>' +
+    '<div class="end arr"><div class="time">' + clock(route.arrive) + '</div><div class="code">' + esc(last) + '</div><div class="name">' + name(last) + '</div></div></div>' +
+    '<div class="trains">' + trains + '</div></div>' +
+    '<div class="route-side"><b class="fare">₹' + route.fareEstimate + '</b><span>onwards</span>' + (route.changes ? '<span class="wait-sum">' + esc(route.waitText) + ' wait</span>' : '') + crowdPill(worst) + '</div></div>' +
+    '<button type="button" class="details-toggle" data-details="' + route.rank + '" aria-expanded="false" aria-controls="details-' + route.rank + '"><span>Journey details</span>' + CHEVRON + '</button>' +
+    '<div class="route-details" id="details-' + route.rank + '"><div class="details-inner"><div class="details-pad">' + details + '</div></div></div></article>';
+}
+
 function renderResults(data) {
-  $("toolbar").hidden = false;
+  $("toolbar").hidden = false; $("results").classList.remove("busy");
+  setSortValues(data.routes);
   if (!data.count) {
     $("eyebrowResult").textContent = "No matches"; $("status").textContent = "Try another date or route";
     $("results").innerHTML = '<div class="empty"><b>No suitable journey found</b>Remove the arrive-by time or allow more changes.</div>'; return;
@@ -418,51 +706,47 @@ function renderResults(data) {
   $("eyebrowResult").textContent = data.count + ' journey' + (data.count > 1 ? 's' : '') + ' found';
   $("status").textContent = stations[data.from] + ' → ' + stations[data.to];
   const keys = saved().map((x) => x.key);
-  const min = (f) => Math.min(...data.routes.map(f));
-  const fastest = data.routes.find((r) => r.durationMin === min((r) => r.durationMin));
-  const fewest = min((r) => r.changes);
-  const calm = ["Low", "Moderate", "High", "Very high"][min((r) => r.crowdLevel)];
-  const summary = '<div class="summary"><div><span>Fastest</span><b>' + esc(fastest.durationText) + '</b></div><div><span>Fewest changes</span><b>' + (fewest === 0 ? 'Direct' : fewest) + '</b></div><div><span>Lowest fare</span><b>₹' + min((r) => r.fareEstimate) + '</b></div><div><span>Least crowded</span><b>' + calm + '</b></div></div>' + crowdBoard(data.routes);
-
-  $("results").innerHTML = summary + data.routes.map((route, n) => {
-    const key = data.from + '-' + data.to + '-' + data.date + '-' + route.rank;
-    const isSaved = keys.includes(key);
-    const first = route.path[0], last = route.path[route.path.length - 1];
-    // Proportional track: solid = riding, dashed = waiting at a change station.
-    const track = route.legs.map((leg, i) => (i > 0 ? '<i class="seg wait" style="flex:' + route.waits[i - 1].minutes + '"></i>' : '') + '<i class="seg ride" style="flex:' + leg.durationMin + '"></i>').join("");
-    const via = route.changes ? 'via ' + route.path.slice(1, -1).map(name).join(' · ') : 'Direct train';
-    const tags = (route.recommended ? '<span class="tag best">Best match</span>' : '') + (route.changes ? '<span class="tag">' + route.changes + ' change' + (route.changes > 1 ? 's' : '') + '</span>' : '<span class="tag direct">Direct</span>');
-    const trains = route.legs.map((leg) => '<span class="train-chip" title="Runs from ' + name(leg.from) + ': ' + daysText(leg.days) + '"><b>' + esc(leg.trainNo) + '</b><span>' + esc(leg.trainName) + '</span><em>' + leg.classes.map((c) => esc(c.code)).join(" ") + '</em>' + (leg.coaches && leg.coaches.pantry ? '<i class="pc-tag" title="Pantry car on board">🍽</i>' : '') + (leg.days.length < 7 ? '<u>' + CAL_ICON + daysText(leg.days) + '</u>' : '') + '</span>').join("");
-    const worst = route.legs.reduce((a, l) => (l.crowd.level > a.crowd.level ? l : a), route.legs[0]).crowd;
-    const details = route.legs.map((leg, i) => {
-      const wait = i > 0 && route.waits[i - 1] ? '<div class="wait-note">Change at ' + name(leg.from) + ' · ' + esc(route.waits[i - 1].text) + ' wait</div>' : '';
-      return wait + '<div class="leg"><div class="leg-head"><b>' + esc(leg.trainNo) + '</b><strong>' + esc(leg.trainName) + '</strong><span>' + esc(leg.durationText) + '</span></div>' +
-        '<div class="leg-info"><span class="ttype">' + esc(leg.trainType) + '</span>' + classChips(leg) + crowdPill(leg.crowd) + '</div>' +
-        '<p class="crowd-note">' + esc(leg.crowd.note) + '.</p>' + classTable(leg, 'Fare by class, ' + leg.from + ' → ' + leg.to) + coachStrip(leg) + dayChips(leg.days, 'Runs from ' + name(leg.from)) +
-        '<div class="stop"><span class="t">' + clock(leg.dep) + '</span><span class="s">' + name(leg.from) + '<small>' + esc(leg.from) + '</small></span></div>' +
-        '<div class="stop"><span class="t">' + clock(leg.arr) + '</span><span class="s">' + name(leg.to) + '<small>' + esc(leg.to) + '</small></span></div>' + haltList(leg.halts) + liveBox(leg, data.date) + '</div>';
-    }).join("") + '<div class="route-actions"><button type="button" class="live-btn" data-map="' + route.rank + '">Show on map</button>' +
-      '<a class="live-btn" target="_blank" rel="noopener" href="' + whatsappLink(route, data) + '">Share on WhatsApp</a>' +
-      '<button type="button" class="live-btn" data-ics="' + route.rank + '">Add to calendar</button></div><div class="map" hidden></div>' + '<p class="est-note">Classes, coach layout, fares and crowd levels are estimates from the train type and distance, not official IRCTC data. Use "Actual coaches" and "Check seats" for live data.</p>';
-    return '<article class="route' + (route.recommended ? ' featured' : '') + '" style="animation-delay:' + n * 40 + 'ms"><div class="route-main"><div class="route-content">' +
-      '<div class="route-top">' + tags + '<button class="save-route' + (isSaved ? ' saved' : '') + '" data-save="' + route.rank + '" title="Save journey" aria-label="Save journey">' + (isSaved ? '♥' : '♡') + '</button></div>' +
-      '<div class="journey"><div class="end"><div class="time">' + clock(route.depart) + '</div><div class="code">' + esc(first) + '</div><div class="name">' + name(first) + '</div></div>' +
-      '<div class="track-wrap"><div class="dur">' + esc(route.durationText) + '</div><div class="track">' + track + '</div><div class="via">' + via + '</div></div>' +
-      '<div class="end arr"><div class="time">' + clock(route.arrive) + '</div><div class="code">' + esc(last) + '</div><div class="name">' + name(last) + '</div></div></div>' +
-      '<div class="trains">' + trains + '</div></div>' +
-      '<div class="route-side"><b class="fare">₹' + route.fareEstimate + '</b><span>From, cheapest reserved class</span>' + (route.changes ? '<span class="wait-sum">' + esc(route.waitText) + ' waiting</span>' : '') + crowdPill(worst) + '</div></div>' +
-      '<button type="button" class="details-toggle" data-details="' + route.rank + '">View journey details</button><div class="route-details" id="details-' + route.rank + '">' + details + '</div></article>';
-  }).join("");
-  document.querySelectorAll("[data-save]").forEach((b) => b.onclick = () => saveRoute(data.routes.find((r) => r.rank === Number(b.dataset.save))));
-  document.querySelectorAll("[data-details]").forEach((b) => b.onclick = () => { const d = $("details-" + b.dataset.details); d.classList.toggle("open"); b.textContent = d.classList.contains("open") ? "Hide journey details" : "View journey details"; });
+  journeyMaps.forEach((jm) => jm && jm.map.remove()); journeyMaps.clear();
+  $("results").innerHTML = data.routes.map((route, n) => routeCard(route, data, n, keys.includes(data.from + '-' + data.to + '-' + data.date + '-' + route.rank))).join("") + crowdBoard(data.routes);
+  if (pendingJourney) {
+    const t = document.querySelector('[data-details="' + pendingJourney + '"]'); pendingJourney = null;
+    if (t) setTimeout(() => { t.click(); t.closest(".route").scrollIntoView({ behavior: "smooth", block: "start" }); }, 400);
+  }
 }
+
+// Card buttons: save, open details, switch a train's tab.
+$("results").addEventListener("click", (e) => {
+  const save = e.target.closest("[data-save]");
+  if (save && lastData) {
+    const on = saveRoute(lastData.routes.find((r) => r.rank === Number(save.dataset.save)));
+    save.classList.toggle("saved", on); save.textContent = on ? "♥" : "♡"; save.setAttribute("aria-pressed", on);
+    toast(on ? "Journey saved" : "Removed from saved"); return;
+  }
+  const toggle = e.target.closest("[data-details]");
+  if (toggle) {
+    const rank = Number(toggle.dataset.details);
+    const open = $("details-" + rank).classList.toggle("open");
+    toggle.setAttribute("aria-expanded", open); toggle.classList.toggle("open", open);
+    toggle.querySelector("span").textContent = open ? "Hide details" : "Journey details";
+    if (open) { fitTicketHeight(rank); setTimeout(() => { drawJourneyMap(rank); const jm = journeyMaps.get(rank); if (jm) jm.map.invalidateSize(); }, 360); }
+    return;
+  }
+  const tab = e.target.closest("[data-tab]");
+  if (tab) {
+    const leg = tab.closest(".leg");
+    leg.querySelectorAll("[data-tab]").forEach((b) => { const on = b === tab; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
+    leg.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("active", p.dataset.panel === tab.dataset.tab));
+    const tkBox = tab.closest(".tk-box"); if (tkBox) fitTicketHeight(Number(tkBox.dataset.rank));
+  }
+});
 
 // ---- Find a train by number or name ----
 function setMode(mode) {
   document.querySelectorAll("[data-mode]").forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
   $("search").hidden = mode !== "journey"; $("trainForm").hidden = mode !== "train";
   $("toolbar").hidden = true; $("flex").hidden = true; $("shareBtn").hidden = true; $("results").innerHTML = "";
-  $("eyebrowResult").textContent = "Ready when you are"; $("status").className = "";
+  $("eyebrowResult").textContent = "Ready when you are"; $("status").className = ""; document.body.classList.remove("searched");
+  document.querySelector(".search-extras").hidden = mode === "train"; $("advanced").classList.remove("open");
   $("status").textContent = mode === "train" ? "Look up any train's full timetable" : "Find your perfect connection";
 }
 document.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
@@ -501,8 +785,8 @@ $("trainForm").onsubmit = async (e) => {
     if (!no) { const hits = await (await fetch("/api/train-search?q=" + encodeURIComponent(text))).json(); if (!hits.length) throw new Error('No train matches "' + text + '"'); no = hits[0].no; }
     const res = await fetch("/api/train/" + encodeURIComponent(no)); const t = await res.json();
     if (!res.ok) throw new Error(t.error);
-    renderTrain(t);
-    $("shareBtn").hidden = false; $("shareBtn").dataset.link = location.origin + "/?" + new URLSearchParams({ train: t.no });
+    renderTrain(t); showResults();
+    $("shareBtn").hidden = false; lastTrain = t;
   } catch (err) { $("status").textContent = err.message; $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; }
 };
 
@@ -518,30 +802,133 @@ function renderTrain(t) {
     dayChips(t.days, 'Runs from ' + esc(first.name)) + '<div class="leg-info">' + classChips(t) + '</div>' + classTable(t, 'Fare by class, ' + first.name + ' → ' + last.name) + coachStrip(t) +
     '<div class="route-actions"><button type="button" class="live-btn" data-train-map>Show on map</button></div><div class="map" hidden></div>' +
     '<div class="tt-wrap"><table class="tt"><thead><tr><th>#</th><th>Station</th><th>Arrives</th><th>Departs</th><th>Halt</th><th>Day</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-    '<p class="est-note">Day 1 is the day the train leaves ' + esc(first.name) + '. Classes and coach layout are the usual ones for this train type; fares and crowd are estimates. Coach positions can change, so check the coach position board at the station.</p></article>';
+    '<p class="est-note">Day 1 is the day the train leaves ' + esc(first.name) + '.</p></article>';
   const btn = $("results").querySelector("[data-train-map]");
   const coord = Object.fromEntries(t.stops.map((s) => [s.station, s.coords]));
   btn.onclick = () => toggleMap(btn, [{ label: t.no + " " + t.name, halts: t.stops }], (c) => coord[c]);
 }
 
-// ---- Share the current search ----
-$("shareBtn").onclick = async () => {
-  const link = $("shareBtn").dataset.link; if (!link) return;
-  try {
-    if (navigator.share) await navigator.share({ title: "RailMitra", url: link });
-    else { await navigator.clipboard.writeText(link); toast("Link copied"); }
-  } catch { /* share sheet closed */ }
+// ---- Sharing: one sheet for a search, a journey or a train ----
+let lastTrain = null;
+const searchUrl = (extra = {}) => location.origin + location.pathname + "?" + new URLSearchParams({ from: lastData.from, to: lastData.to, date: lastData.date, sortBy: $("sortBy").value, maxChanges: $("maxChanges").value, ...extra });
+const legLine = (l) => l.trainNo + " " + l.trainName + ": " + (stations[l.from] || l.from) + " " + l.dep.time + (l.dep.dayOffset ? " (+" + l.dep.dayOffset + "d)" : "") + " → " + (stations[l.to] || l.to) + " " + l.arr.time + (l.arr.dayOffset ? " (+" + l.arr.dayOffset + "d)" : "");
+function shareSearch() {
+  const best = lastData.routes[0];
+  openShare({ kind: "Share search", title: stations[lastData.from] + " → " + stations[lastData.to],
+    text: "Trains from " + stations[lastData.from] + " to " + stations[lastData.to] + " on " + shortDate(lastData.date) + ": " + lastData.count + " journeys" + (best ? ", fastest " + best.durationText + ", from ₹" + Math.min(...lastData.routes.map((r) => r.fareEstimate)) : "") + ".",
+    url: searchUrl() });
+}
+const journeyText = (route) => ["RailMitra journey, " + route.durationText + ", " + (route.changes ? route.changes + " change" + (route.changes > 1 ? "s" : "") : "direct") + ", from ₹" + route.fareEstimate + ":", ...route.legs.map((l, i) => (i + 1) + ") " + legLine(l))].join("\n");
+function shareJourney(route) {
+  openShare({ kind: "Share journey", title: stations[lastData.from] + " → " + stations[lastData.to] + " · " + shortDate(lastData.date), text: journeyText(route), url: searchUrl({ j: route.rank }) });
+}
+function shareTrain(t) {
+  const first = t.stops[0], last = t.stops[t.stops.length - 1];
+  openShare({ kind: "Share train", title: t.no + " " + t.name, text: t.no + " " + t.name + ": " + first.name + " → " + last.name + ". Timetable, fares and coaches:", url: location.origin + location.pathname + "?train=" + t.no });
+}
+const SHARE_APPS = [
+  ["WhatsApp", "#25d366", (t, u) => "https://wa.me/?text=" + encodeURIComponent(t + "\n" + u)],
+  ["Telegram", "#229ed9", (t, u) => "https://t.me/share/url?url=" + encodeURIComponent(u) + "&text=" + encodeURIComponent(t)],
+  ["X", "#0f1419", (t, u) => "https://x.com/intent/post?text=" + encodeURIComponent(t) + "&url=" + encodeURIComponent(u)],
+  ["Email", "#6366f1", (t, u, title) => "mailto:?subject=" + encodeURIComponent("RailMitra: " + title) + "&body=" + encodeURIComponent(t + "\n\n" + u)],
+  ["SMS", "#0ea5e9", (t, u) => "sms:?&body=" + encodeURIComponent(t + " " + u)]
+];
+let shareData = null, shareReturn = null;
+function openShare(d) {
+  shareData = d; shareReturn = document.activeElement;
+  $("shareKind").textContent = d.kind; $("shareTitle").textContent = d.title; $("shareSum").textContent = d.text;
+  $("shareUrl").value = d.url; $("shareCopy").textContent = "Copy"; $("shareCopy").classList.remove("done");
+  $("shareApps").innerHTML = SHARE_APPS.map(([n, c, f]) => '<a class="share-app" target="_blank" rel="noopener" href="' + esc(f(d.text, d.url, d.title)) + '" style="--c:' + c + '"><i>' + n[0] + '</i>' + n + '</a>').join("") +
+    (navigator.share ? '<button type="button" class="share-app" data-native style="--c:#64748b"><i>⋯</i>More</button>' : '');
+  $("shareSheet").hidden = false; document.body.classList.add("sheet-open");
+  $("shareCopy").focus();
+  drawQr(d.url);
+}
+function closeShare() { $("shareSheet").hidden = true; document.body.classList.remove("sheet-open"); if (shareReturn) shareReturn.focus(); }
+function drawQr(url) {
+  const box = $("shareQr"); box.innerHTML = "";
+  const draw = () => { const q = qrcode(0, "M"); q.addData(url); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); };
+  if (window.qrcode) return draw();
+  const js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js";
+  js.onload = draw; js.onerror = () => box.closest(".share-qr").remove(); document.head.append(js);
+}
+$("shareSheet").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-share-close]")) return closeShare();
+  if (e.target.closest("[data-native]")) { try { await navigator.share({ title: "RailMitra", text: shareData.text, url: shareData.url }); } catch { /* closed */ } }
+});
+$("shareCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(shareData.url); } catch { $("shareUrl").select(); document.execCommand("copy"); }
+  $("shareCopy").textContent = "Copied ✓"; $("shareCopy").classList.add("done"); toast("Link copied");
 };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("shareSheet").hidden) closeShare(); });
+$("shareBtn").onclick = () => { if (!$("trainForm").hidden && lastTrain) shareTrain(lastTrain); else if (lastData) shareSearch(); };
 // Opening a shared link (?from=&to=&date= or ?train=) runs that search.
+let pendingJourney = null;
 function openSharedLink() {
   const q = new URLSearchParams(location.search);
   if (q.get("train")) { setMode("train"); $("trainQ").value = q.get("train"); $("trainForm").requestSubmit(); }
+  else if (q.get("mode") === "train") { setMode("train"); $("trainQ").focus(); }
   else if (q.get("from") && q.get("to") && stations[q.get("from")] && stations[q.get("to")]) {
     $("from").value = stationLabel(q.get("from")); $("to").value = stationLabel(q.get("to"));
     if (/^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "")) $("date").value = q.get("date");
+    if (q.get("sortBy")) { $("sortBy").value = q.get("sortBy"); setSortTab(); }
+    if (["0", "1", "2"].includes(q.get("maxChanges"))) $("maxChanges").value = q.get("maxChanges");
+    pendingJourney = Number(q.get("j")) || null;
     renderQuickDates(); $("search").requestSubmit();
   }
   if (q.toString()) history.replaceState(null, "", location.pathname); // a refresh starts clean
 }
 
 init().then(openSharedLink);
+
+// Keys and swipe for the ticket carousel.
+$("results").addEventListener("keydown", (e) => {
+  const box = e.target.closest(".tk-box"); if (!box || !["ArrowLeft", "ArrowRight"].includes(e.key) || e.target.closest("select")) return;
+  e.preventDefault(); goTicket(Number(box.dataset.rank), currentTicket(Number(box.dataset.rank)) + (e.key === "ArrowRight" ? 1 : -1));
+});
+let swipeX = null;
+$("results").addEventListener("touchstart", (e) => { if (e.target.closest(".tk-viewport")) swipeX = e.touches[0].clientX; }, { passive: true });
+$("results").addEventListener("touchend", (e) => {
+  const box = e.target.closest(".tk-box"); if (swipeX === null || !box) return;
+  const dx = e.changedTouches[0].clientX - swipeX; swipeX = null;
+  if (Math.abs(dx) > 50) goTicket(Number(box.dataset.rank), currentTicket(Number(box.dataset.rank)) + (dx < 0 ? 1 : -1));
+}, { passive: true });
+window.addEventListener("resize", () => document.querySelectorAll(".route-details.open .tk-box").forEach((b) => fitTicketHeight(Number(b.dataset.rank))));
+
+// ---- Home page: real numbers for popular routes and the departures board ----
+const fmtMins = (m) => Math.floor(m / 60) + "h " + String(m % 60).padStart(2, "0") + "m";
+async function fillRouteTiles() {
+  const date = isoDate(new Date(Date.now() + 864e5));
+  await Promise.all([...document.querySelectorAll(".tile[data-route]")].map(async (tile) => {
+    const [from, to] = tile.dataset.route.split("-"), facts = tile.querySelector(".tile-facts");
+    try {
+      const r = await (await fetch("/api/search?" + new URLSearchParams({ from, to, date, maxChanges: 0, sortBy: "duration" }))).json();
+      if (!r.count) { facts.innerHTML = '<span>Connections only</span>'; return; }
+      const fastest = r.routes[0].durationText, fare = Math.min(...r.routes.map((x) => x.fareEstimate));
+      facts.innerHTML = '<span><small>Direct</small><b>' + r.count + '</b></span><span><small>Fastest</small><b>' + esc(fastest) + '</b></span><span><small>From</small><b>₹' + fare + '</b></span>';
+    } catch { facts.innerHTML = ""; }
+  }));
+}
+// Times on the board in split-flap cells.
+const flap = (time) => '<span class="flap" aria-label="' + time + '">' + [...time].map((ch) => ch === ":" ? '<b>:</b>' : '<i>' + ch + '</i>').join("") + '</span>';
+function tickBoardClock() {
+  const el = $("boardClock"); if (!el) return;
+  el.textContent = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+}
+setInterval(tickBoardClock, 1000); tickBoardClock();
+const BOARD_TRAINS = ["22436", "12952", "12002", "12213", "22691", "12004"];
+async function fillBoard() {
+  const rows = await Promise.all(BOARD_TRAINS.map((no) => fetch("/api/train/" + no).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+  $("boardRows").innerHTML = rows.filter(Boolean).map((t) => {
+    const a = t.stops[0], b = t.stops[t.stops.length - 1];
+    return '<a class="board-row" role="row" href="./?train=' + esc(t.no) + '"><span role="cell" class="b-no">' + esc(t.no) + '</span><span role="cell" class="b-name">' + esc(t.name) + '<small>' + esc(t.trainType) + '</small></span>' +
+      '<span role="cell" class="b-stn">' + esc(a.name) + '</span><span role="cell" class="b-stn">' + esc(b.name) + '</span><span role="cell" class="b-time">' + flap(a.dep.time) + '</span><span role="cell" class="b-dur">' + fmtMins(t.durationMin) + '</span>' +
+      '<span role="cell" class="b-runs">' + (t.days.length === 7 ? '<em class="daily">Daily</em>' : esc(daysText(t.days))) + '</span><span class="b-go" aria-hidden="true">→</span></a>';
+  }).join("");
+}
+// Load once the sections are near the screen.
+(function () {
+  const run = { popularTitle: fillRouteTiles, boardTitle: fillBoard };
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); run[e.target.id](); } }), { rootMargin: "300px" });
+  Object.keys(run).forEach((id) => $(id) && io.observe($(id)));
+})();

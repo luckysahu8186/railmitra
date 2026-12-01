@@ -29,6 +29,7 @@ Open http://localhost:3000. Run checks with `npm test`.
 - Coach layout for every train: usual coach order from the engine (H1, A1, B1, S1, GS, PC…), coach counts per class, pantry car or not, and how food is served on board
 - Optional live seat availability and actual coach composition (needs free API keys, below)
 - Timetable and health API endpoints
+- Full-screen photo home page with a one-line search bar, popular routes, and About, FAQ, Terms and Privacy pages (`public/*.html`; shared nav, theme and menu in `public/site.js` and `public/site.css`)
 
 ## Deploy on Vercel
 
