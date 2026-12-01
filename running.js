@@ -28,12 +28,12 @@ function scheduledPosition(train, stations, coords, now = Date.now()) {
     const run = { startDate: addDays(t.date, -k), minutesSinceStart: m - first };
     for (let j = 0; j < stops.length; j++) {
       const a = stops[j].arr ?? stops[j].dep, d = stops[j].dep ?? stops[j].arr;
-      if (m >= a && m <= d) { Object.assign(run, { state: "at", at: { ...stop(stops[j]), arr: clock(a), dep: clock(d) }, lat: (coords[stops[j].station] || [])[0], lng: (coords[stops[j].station] || [])[1] }); break; }
+      if (m >= a && m <= d) { Object.assign(run, { index: j, state: "at", at: { ...stop(stops[j]), arr: clock(a), dep: clock(d) }, lat: (coords[stops[j].station] || [])[0], lng: (coords[stops[j].station] || [])[1] }); break; }
       const next = stops[j + 1];
       if (next && m > d && m < (next.arr ?? next.dep)) {
         const na = next.arr ?? next.dep, f = (m - d) / (na - d);
         const c1 = coords[stops[j].station], c2 = coords[next.station];
-        Object.assign(run, { state: "between", from: { ...stop(stops[j]), dep: clock(d) }, to: { ...stop(next), arr: clock(na) }, progress: Math.round(f * 100) / 100, minutesToNext: na - m });
+        Object.assign(run, { index: j, state: "between", from: { ...stop(stops[j]), dep: clock(d) }, to: { ...stop(next), arr: clock(na) }, progress: Math.round(f * 100) / 100, minutesToNext: na - m });
         if (c1 && c2) { run.lat = c1[0] + (c2[0] - c1[0]) * f; run.lng = c1[1] + (c2[1] - c1[1]) * f; }
         break;
       }
@@ -46,7 +46,8 @@ function scheduledPosition(train, stations, coords, now = Date.now()) {
     const weekday = (t.weekday + k) % 7;
     if (train.days.includes(weekday) && (k > 0 || first > t.min)) next = { date: addDays(t.date, k), time: clock(first).time, station: stop(stops[0]) };
   }
-  return { now: { date: t.date, time: clock(t.min).time }, runs: runs.sort((a, b) => a.minutesSinceStart - b.minutesSinceStart), next };
+  const route = stops.map((s) => ({ code: s.station, name: stations[s.station] || s.station, arr: s.arr == null ? null : clock(s.arr).time, dep: s.dep == null ? null : clock(s.dep).time }));
+  return { now: { date: t.date, time: clock(t.min).time }, route, runs: runs.sort((a, b) => a.minutesSinceStart - b.minutesSinceStart), next };
 }
 
 module.exports = { scheduledPosition, istNow };

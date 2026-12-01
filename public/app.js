@@ -1019,6 +1019,23 @@ function lv2Track(fromCode, toCode, progress) {
   const pct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
   return '<div class="lv2-track"><span class="stn-board">' + esc(fromCode) + '</span><div class="lv2-bar"><i style="width:' + pct + '%"></i><span style="left:' + pct + '%">' + TRAIN_ICON + '</span></div><span class="stn-board">' + esc(toCode) + '</span></div>';
 }
+// Whole-journey strip: every halt, departed ones filled, the train between
+// the last stop it left and the next one.
+function lv2Route(stops, lastIdx, progress, atStation) {
+  const pct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
+  const nodes = stops.map((x, i) => {
+    const state = i < lastIdx || (i === lastIdx && !atStation) ? "done" : i === lastIdx && atStation ? "here" : i === lastIdx + 1 ? "next" : "up";
+    const seg = i < stops.length - 1 ? '<span class="lr-seg ' + (i < lastIdx ? 'done' : i === lastIdx && !atStation ? 'now' : '') + '"' + (i === lastIdx && !atStation ? ' style="--p:' + pct + '%"' : '') + '>' +
+      (i === lastIdx && !atStation ? '<em class="lr-train" style="left:' + pct + '%">' + TRAIN_ICON + '</em>' : '') + '</span>' : '';
+    return '<li class="lr-stop ' + state + '"' + (state === "next" || state === "here" ? ' data-focus' : '') + '><span class="lr-dot">' + (state === "here" ? TRAIN_ICON : '') + '</span><b>' + esc(x.code) + '</b><small>' + esc(x.time || '') + '</small></li>' + (seg ? '<li class="lr-gap">' + seg + '</li>' : '');
+  }).join("");
+  return '<div class="lr-wrap"><ol class="lr">' + nodes + '</ol></div>';
+}
+// Scroll the strip so the train is in view.
+function focusRoute(box) {
+  const wrap = box.querySelector(".lr-wrap"), f = box.querySelector("[data-focus]");
+  if (wrap && f) wrap.scrollLeft = Math.max(0, f.offsetLeft - wrap.clientWidth / 2);
+}
 const lv2Foot = (text, refresh) => '<div class="lv2-foot"><span>' + text + '</span>' + (refresh ? '<button type="button" class="lv2-refresh" data-live-status>' + REFRESH + 'Refresh</button>' : '') + '</div>';
 
 async function loadStatus(box, force) {
@@ -1043,8 +1060,9 @@ function renderSched(box, p) {
   const at = run.state === "at";
   const eta = at ? { name: run.at.name, time: esc(run.at.dep.time), note: "departs" } : { name: run.to.name, time: esc(run.to.arr.time), note: "in " + minsText(run.minutesToNext) };
   box.innerHTML = '<div class="lv2 sched">' + lv2Top("Timetable", at ? "At " + esc(run.at.name) : "On the move", at ? "Scheduled halt" : "Left " + esc(run.from.name) + " at " + esc(run.from.dep.time), eta) +
-    (at ? '' : lv2Track(run.from.code, run.to.code, run.progress)) +
+    (p.route ? lv2Route(p.route.map((x) => ({ code: x.code, time: x.dep || x.arr })), run.index, run.progress || 0, at) : (at ? '' : lv2Track(run.from.code, run.to.code, run.progress))) +
     lv2Foot((liveCfg.status ? "Live data unavailable · " : "") + "Position as per timetable · IST " + esc(p.now.time), false) + '</div>';
+  focusRoute(box);
   box._pos = { lat: run.lat, lng: run.lng, label: "<em>Timetable</em><b>" + (at ? esc(run.at.name) : esc(run.from.code) + " → " + esc(run.to.code)) + "</b>" };
   placeTrain(mapFor(box), box._pos);
   refit(box);
@@ -1061,14 +1079,18 @@ async function renderLive(box) {
   const done = r.stops.filter((x) => x.status === "departed"), ahead = r.stops.filter((x) => x.status !== "departed");
   const last = done[done.length - 1], next = ahead[0];
   const t = (x) => Date.parse(x);
-  let sub = r.current ? "Near " + esc(r.current.name) : last ? "Left " + esc(last.name) : "";
+  let sub = last && next ? "Between <b>" + esc(last.name) + "</b> and <b>" + esc(next.name) + "</b>" : r.current ? "Near " + esc(r.current.name) : "";
+  if (r.current && last && next) sub += " · near " + esc(r.current.name);
   if (r.current && r.current.speedKmh) sub += " · " + Math.round(r.current.speedKmh) + " km/h";
-  let eta = null, track = "";
+  let eta = null, track = "", progress = 0;
   if (next) {
     const reach = t(next.actualArrival || next.actualDeparture || next.scheduledArrival), mins = reach ? Math.max(0, Math.round((reach - Date.now()) / 60000)) : null;
     eta = { name: next.name, time: hm(next.actualArrival || next.actualDeparture), note: (mins != null ? "in " + minsText(mins) : "expected") + (next.platform ? " · PF " + esc(next.platform) : "") };
-    if (last) { const left = t(last.actualDeparture); track = lv2Track(last.code, next.code, left && reach ? (Date.now() - left) / (reach - left) : .5); }
+    const left = last && t(last.actualDeparture);
+    progress = left && reach ? (Date.now() - left) / (reach - left) : 0;
   }
+  const lastIdx = last ? r.stops.indexOf(last) : 0;
+  track = lv2Route(r.stops.map((x) => ({ code: x.code, time: hm(x.status === "departed" ? x.actualDeparture : (x.actualArrival || x.actualDeparture)) })), lastIdx, progress, !last);
   if (!next) { sub = "Reached " + esc(last ? last.name : "the destination"); }
   const rows = [...(last ? [last] : []), ...ahead.slice(0, 6)].map((x) => {
     const state = x.status === "departed" ? "done" : x === next ? "next" : "up";
@@ -1079,6 +1101,7 @@ async function renderLive(box) {
   box.innerHTML = '<div class="lv2 ' + tone + '">' + lv2Top("Live", title, sub, eta) + track +
     (rows ? '<ol class="lv2-route">' + rows + '</ol>' : '') +
     lv2Foot((r.updatedAt ? "Updated " + hm(r.updatedAt) + " IST" : "Live") + " · RailRadar", true) + '</div>';
+  focusRoute(box);
   if (r.position) {
     box._pos = { lat: r.position.lat, lng: r.position.lng, label: "<em>Live · " + esc(title) + "</em><b>" + (r.current ? esc(r.current.name) : last ? esc(last.name) : "") + "</b>" + (next ? "<span>Next: " + esc(next.name) + " " + hm(next.actualArrival) + "</span>" : "") };
     placeTrain(mapFor(box), box._pos);

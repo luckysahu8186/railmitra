@@ -666,3 +666,23 @@ body.dark .lv2 { --lbg: color-mix(in srgb, var(--lc) 12%, var(--surface)); }
 .rs-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); font-family: var(--mono); white-space: nowrap; }
 .rs-table td:first-child { font-family: inherit; font-weight: 600; white-space: normal; }
 .rs-src { margin-top: 2px; }
+
+/* Whole-journey strip in the live card */
+.lr-wrap { overflow-x: auto; padding: 6px 16px 14px; scrollbar-width: thin; scroll-behavior: smooth; }
+.lr { display: flex; align-items: flex-start; min-width: 100%; margin: 0; padding: 8px 4px 0; list-style: none; }
+.lr-stop { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 44px; }
+.lr-gap { flex: 1 0 22px; padding-top: 7px; }
+.lr-seg { position: relative; display: block; height: 4px; margin: 0 -14px; border-radius: 2px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 35%, transparent) 0 5px, transparent 5px 9px); }
+.lr-seg.done { background: var(--lc); }
+.lr-seg.now { background: linear-gradient(90deg, var(--lc) var(--p), transparent var(--p)), repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 35%, transparent) 0 5px, transparent 5px 9px); }
+.lr-train { position: absolute; top: 50%; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: var(--lc); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--lc) 22%, transparent), 0 4px 10px rgba(0, 0, 0, .25); }
+.lr-train svg, .lr-dot svg { width: 15px; height: 15px; padding: 0; background: none; box-shadow: none; color: #fff; animation: none; }
+.lr-dot { position: relative; z-index: 1; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, var(--muted) 55%, transparent); background: var(--surface); }
+.lr-stop.done .lr-dot { border-color: var(--lc); background: var(--lc); }
+.lr-stop.next .lr-dot { border: 3px solid var(--lc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--lc) 18%, transparent); }
+.lr-stop.here .lr-dot { width: 28px; height: 28px; margin-top: -5px; border: 0; background: var(--lc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--lc) 22%, transparent); }
+.lr-stop b { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.lr-stop small { color: var(--muted); font-family: var(--mono); font-size: 10px; }
+.lr-stop.done b, .lr-stop.done small { opacity: .6; }
+.lr-stop.next b, .lr-stop.here b { padding: 1px 5px; border-radius: 3px; background: #f7d117; color: #111; border: 1px solid #1a1a1a; }
+.lv2-status p b { color: var(--ink); }
