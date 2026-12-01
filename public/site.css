@@ -835,3 +835,4 @@ body.dark .lv2-other { background: rgba(217, 119, 6, .12); border-bottom-color: 
 .lv2-route li.here .lv2-stn b { color: var(--lc); font-size: 13px; }
 .lv2-route li.here .lv2-stn small { color: var(--ink); opacity: .75; }
 @media (prefers-reduced-motion: reduce) { .lv2-route li.here > i { animation: none; } }
+.lv2-route li.here .lv2-stn small { color: var(--lc); opacity: 1; font-size: 12px; font-weight: 700; }

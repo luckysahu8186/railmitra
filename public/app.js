@@ -1139,8 +1139,10 @@ async function renderLive(box) {
   // Put the engine in the station list between the stop it left and the next one.
   if (rows && last && next) {
     const toNext = next.km != null && hereKm != null ? Math.round(Math.max(0, next.km - hereKm)) : null;
+    const arrived = toNext === 0 || (next.actualArrival && Date.parse(next.actualArrival) <= Date.now());
+    const where = arrived ? 'At ' + esc(next.name) : (r.current ? 'Near ' + esc(r.current.name) + ' · ' : '') + (toNext != null ? toNext + ' km to ' + esc(next.name) : 'On the way to ' + esc(next.name));
     const engine = '<li class="here"><span class="lv2-time"><b>' + hm(new Date().toISOString()) + '</b></span><i>' + TRAIN_ICON + '</i>' +
-      '<span class="lv2-stn"><b>Train is here</b><small>' + (r.current ? 'near ' + esc(r.current.name) + ' · ' : '') + (toNext != null ? toNext + ' km to ' : 'on the way to ') + esc(next.name) + '</small></span><span class="lv2-km"></span><span></span></li>';
+      '<span class="lv2-stn"><small>' + where + '</small></span><span class="lv2-km"></span><span></span></li>';
     rows = rows.replace('<li class="next">', engine + '<li class="next">');
   }
   box.innerHTML = '<div class="lv2 ' + tone + '">' + otherRun + lv2Top("Live", title, sub, eta, dist, stats) + track +
