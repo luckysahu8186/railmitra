@@ -1,0 +1,15 @@
+{
+  "name": "railmitra",
+  "version": "0.25.0",
+  "description": "RailMitra - Smart Train Journey Planner (25% working prototype)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js",
+    "import-data": "node scripts/import-gtfs.js",
+    "import-data-2016": "node scripts/import-datameet.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

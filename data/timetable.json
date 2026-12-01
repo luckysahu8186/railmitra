@@ -1,0 +1,109 @@
+{
+  "_note": "SAMPLE DATA for demonstration only. Not real train timetable. Times are HH:MM; a time smaller than the previous one means the train has crossed midnight. 'days' = weekdays (0=Sun..6=Sat) on which the train starts from its first station.",
+  "stations": {
+    "INDB": "Indore",
+    "UJN": "Ujjain",
+    "RTM": "Ratlam",
+    "BPL": "Bhopal",
+    "JHS": "Jhansi",
+    "AGC": "Agra Cantt",
+    "KOTA": "Kota",
+    "JP": "Jaipur",
+    "NDLS": "New Delhi",
+    "RE": "Rewari",
+    "MHRG": "Mahendragarh"
+  },
+  "trains": [
+    {
+      "no": "S1001", "name": "Indore-Bhopal Intercity", "days": [0,1,2,3,4,5,6],
+      "stops": [
+        { "s": "INDB", "dep": "11:15" },
+        { "s": "UJN", "arr": "12:40", "dep": "12:42" },
+        { "s": "BPL", "arr": "15:00" }
+      ]
+    },
+    {
+      "no": "S1002", "name": "Bhopal-Delhi Express", "days": [0,1,2,3,4,5,6],
+      "stops": [
+        { "s": "BPL", "dep": "16:20" },
+        { "s": "JHS", "arr": "20:50", "dep": "21:00" },
+        { "s": "AGC", "arr": "22:40", "dep": "22:45" },
+        { "s": "NDLS", "arr": "00:20" }
+      ]
+    },
+    {
+      "no": "S1003", "name": "Malwa Express (Indore-Delhi)", "days": [0,1,2,3,4,5,6],
+      "stops": [
+        { "s": "INDB", "dep": "14:00" },
+        { "s": "UJN", "arr": "15:25", "dep": "15:30" },
+        { "s": "KOTA", "arr": "22:00", "dep": "22:10" },
+        { "s": "NDLS", "arr": "06:30" }
+      ]
+    },
+    {
+      "no": "S1004", "name": "Delhi-Mahendragarh Night Passenger", "days": [0,1,2,3,4,5,6],
+      "stops": [
+        { "s": "NDLS", "dep": "02:30" },
+        { "s": "RE", "arr": "04:10", "dep": "04:15" },
+        { "s": "MHRG", "arr": "05:40" }
+      ]
+    },
+    {
+      "no": "S1005", "name": "Delhi-Mahendragarh Morning Passenger", "days": [0,1,2,3,4,5,6],
+      "stops": [
+        { "s": "NDLS", "dep": "07:10" },
+        { "s": "RE", "arr": "09:30", "dep": "09:35" },
+        { "s": "MHRG", "arr": "11:20" }
+      ]
+    },
+    {
+      "no": "S1006", "name": "Indore-Jaipur Express", "days": [1,3,5],
+      "stops": [
+        { "s": "INDB", "dep": "19:00" },
+        { "s": "RTM", "arr": "21:00", "dep": "21:10" },
+        { "s": "KOTA", "arr": "01:30", "dep": "01:40" },
+        { "s": "JP", "arr": "05:40" }
+      ]
+    },
+    {
+      "no": "S1007", "name": "Jaipur-Mahendragarh Passenger", "days": [0,1,2,3,4,5,6],
+      "stops": [
+        { "s": "JP", "dep": "06:30" },
+        { "s": "RE", "arr": "09:00", "dep": "09:05" },
+        { "s": "MHRG", "arr": "10:15" }
+      ]
+    },
+    {
+      "no": "S1008", "name": "Bhopal-Indore Intercity", "days": [0,1,2,3,4,5,6],
+      "stops": [
+        { "s": "BPL", "dep": "06:00" },
+        { "s": "UJN", "arr": "08:20", "dep": "08:22" },
+        { "s": "INDB", "arr": "09:45" }
+      ]
+    },
+    {
+      "no": "S1009", "name": "Delhi-Bhopal Express", "days": [0,1,2,3,4,5,6],
+      "stops": [
+        { "s": "NDLS", "dep": "21:00" },
+        { "s": "AGC", "arr": "23:30", "dep": "23:35" },
+        { "s": "JHS", "arr": "02:20", "dep": "02:30" },
+        { "s": "BPL", "arr": "06:50" }
+      ]
+    },
+    {
+      "no": "S1010", "name": "Mahendragarh-Delhi Passenger", "days": [0,1,2,3,4,5,6],
+      "stops": [
+        { "s": "MHRG", "dep": "06:00" },
+        { "s": "RE", "arr": "07:20", "dep": "07:25" },
+        { "s": "NDLS", "arr": "09:30" }
+      ]
+    },
+    {
+      "no": "S1011", "name": "Agra-Jaipur Link", "days": [0,2,4,6],
+      "stops": [
+        { "s": "AGC", "dep": "05:30" },
+        { "s": "JP", "arr": "10:00" }
+      ]
+    }
+  ]
+}

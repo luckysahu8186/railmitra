@@ -1,0 +1,148 @@
+const express = require("express");
+const path = require("path");
+const fs = require("fs");
+const { loadTimetable, planRoutes, fmtClock } = require("./planner");
+const { describeTrain, trackKm } = require("./trainInfo");
+const live = require("./liveData");
+
+// API keys for live seat availability and coach data live in .env (see README).
+try { process.loadEnvFile(path.join(__dirname, ".env")); } catch { /* no .env: live features stay off */ }
+
+const app = express();
+// Uses the all-India timetable (data/india.json) when it exists; set
+// RAILMITRA_DATA=sample to use the small demo timetable instead.
+const indiaFile = path.join(__dirname, "data", "india.json");
+const useIndia = process.env.RAILMITRA_DATA !== "sample" && fs.existsSync(indiaFile);
+const dataFile = useIndia ? indiaFile : path.join(__dirname, "data", "timetable.json");
+const raw = JSON.parse(fs.readFileSync(dataFile, "utf8"));
+const timetable = loadTimetable(raw);
+const coords = raw.coords || {};
+const trainByNo = new Map(timetable.trains.map((t) => [t.no, t]));
+
+app.disable("x-powered-by");
+app.use(express.json());
+app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
+
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok", data: useIndia ? "india" : "sample", stations: Object.keys(timetable.stations).length, trains: timetable.trains.length, live: live.configured() });
+});
+
+app.get("/api/stations", (req, res) => {
+  const q = (req.query.q || "").toString().trim().toLowerCase();
+  const stations = Object.entries(timetable.stations)
+    .map(([code, name]) => ({ code, name, trains: (timetable.byStation.get(code) || []).length }))
+    .filter((s) => !q || s.code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
+  res.json(stations);
+});
+
+app.get("/api/trains", (_req, res) => {
+  res.json(timetable.trains.map((t) => ({
+    no: t.no,
+    name: t.name,
+    days: t.days,
+    stops: t.stops.map((s) => ({ station: s.station, arr: s.arr, dep: s.dep }))
+  })));
+});
+
+// GET /api/search?from=INDB&to=MHRG&date=2026-12-05&arriveBy=2026-12-06T08:00&sortBy=duration
+app.get("/api/search", (req, res) => {
+  try {
+    const { from, to, date, arriveBy, sortBy, maxChanges, minTransfer, maxWait } = req.query;
+    const options = {
+      sortBy,
+      maxChanges: maxChanges === undefined ? 2 : Number(maxChanges),
+      minTransfer: minTransfer === undefined ? 30 : Number(minTransfer),
+      maxWait: maxWait === undefined ? 720 : Number(maxWait)
+    };
+    const routes = planRoutes(timetable, { from, to, date, arriveBy }, options);
+    // Only send the names of stations that appear in the results (the full list is ~9,000).
+    const stations = {};
+    const codes = [from, to, ...routes.flatMap((r) => r.legs.flatMap((l) => l.halts.map((h) => h.station)))];
+    const where = {};
+    for (const code of codes) {
+      if (timetable.stations[code]) stations[code] = timetable.stations[code];
+      if (coords[code]) where[code] = coords[code];
+    }
+    res.json({ from, to, date, arriveBy: arriveBy || null, stations, coords: where, count: routes.length, routes });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Best journey on each of the next few days: GET /api/flex?from=INDB&to=MHRG&date=2026-12-07&days=7
+app.get("/api/flex", (req, res) => {
+  try {
+    const { from, to, date } = req.query;
+    const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 14);
+    const maxChanges = req.query.maxChanges === undefined ? 2 : Number(req.query.maxChanges);
+    const start = new Date(String(date) + "T00:00:00Z");
+    if (Number.isNaN(start.getTime())) throw new Error("Invalid date");
+    const out = [];
+    for (let i = 0; i < days; i++) {
+      const day = new Date(start.getTime() + i * 864e5).toISOString().slice(0, 10);
+      const routes = planRoutes(timetable, { from, to, date: day }, { sortBy: "duration", maxChanges });
+      const best = routes[0];
+      out.push(best
+        ? { date: day, count: routes.length, durationMin: best.durationMin, durationText: best.durationText, depart: best.depart, changes: best.changes, fare: Math.min(...routes.map((r) => r.fareEstimate)) }
+        : { date: day, count: 0 });
+    }
+    res.json({ from, to, days: out });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Find trains by number or name: GET /api/train-search?q=malwa
+app.get("/api/train-search", (req, res) => {
+  const q = String(req.query.q || "").trim().toLowerCase();
+  if (!q) return res.json([]);
+  const hits = timetable.trains
+    .filter((t) => t.no.startsWith(q) || t.name.toLowerCase().includes(q))
+    .sort((a, b) => (b.no.startsWith(q) - a.no.startsWith(q)) || a.no.localeCompare(b.no))
+    .slice(0, 8)
+    .map((t) => ({ no: t.no, name: t.name, from: t.stops[0].station, to: t.stops[t.stops.length - 1].station }));
+  res.json(hits.map((h) => ({ ...h, fromName: timetable.stations[h.from], toName: timetable.stations[h.to] })));
+});
+
+// Full timetable of one train: GET /api/train/12919
+app.get("/api/train/:no", (req, res) => {
+  const t = trainByNo.get(req.params.no);
+  if (!t) return res.status(404).json({ error: "No train with number " + req.params.no });
+  const first = t.stops[0], last = t.stops[t.stops.length - 1];
+  res.json({
+    // Fares are for the whole run, first to last station.
+    no: t.no, name: t.name, days: t.days,
+    ...describeTrain(t, first.dep, { km: trackKm(t.stops.map((s) => s.station), coords) ?? Math.round((last.arr - first.dep) * 0.75) }),
+    durationMin: last.arr - first.dep,
+    stops: t.stops.map((s) => ({
+      station: s.station, name: timetable.stations[s.station] || s.station, coords: coords[s.station] || null,
+      arr: s.arr == null ? null : fmtClock(s.arr), dep: s.dep == null ? null : fmtClock(s.dep),
+      haltMin: s.arr != null && s.dep != null ? s.dep - s.arr : null
+    }))
+  });
+});
+
+// GET /api/availability?train=12465&from=INDB&to=JP&date=2026-12-07&class=3A&quota=GN
+app.get("/api/availability", async (req, res) => {
+  const q = req.query;
+  try {
+    res.json(await live.seatAvailability({ train: String(q.train || ""), from: String(q.from || "").toUpperCase(), to: String(q.to || "").toUpperCase(), date: String(q.date || ""), cls: String(q.class || "3A"), quota: String(q.quota || "GN") }));
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+// GET /api/coaches/12465
+app.get("/api/coaches/:train", async (req, res) => {
+  try {
+    res.json(await live.coachLayout(req.params.train));
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+app.use((_req, res) => res.status(404).json({ error: "Not found" }));
+
+const PORT = process.env.PORT || 3000;
+if (require.main === module) app.listen(PORT, () => console.log(`RailMitra running on http://localhost:${PORT}`));
+module.exports = app;
