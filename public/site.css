@@ -836,3 +836,15 @@ body.dark .lv2-other { background: rgba(217, 119, 6, .12); border-bottom-color: 
 .lv2-route li.here .lv2-stn small { color: var(--ink); opacity: .75; }
 @media (prefers-reduced-motion: reduce) { .lv2-route li.here > i { animation: none; } }
 .lv2-route li.here .lv2-stn small { color: var(--lc); opacity: 1; font-size: 12px; font-weight: 700; }
+/* Train name beside the Direct / changes tag */
+.route-top { gap: 10px; }
+.rt-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; margin: 0; color: var(--ink); font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+.rt-name span { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
+.rt-name small { color: var(--brand); font-family: var(--mono); font-size: 13px; font-weight: 700; }
+.rt-name i { color: var(--muted); font-style: normal; font-size: 16px; font-weight: 600; }
+@media (max-width: 560px) { .rt-name { font-size: 16px; } .route-top { flex-wrap: wrap; } }
+.route-top .tag { flex-shrink: 0; white-space: nowrap; }
+.route-top { align-items: flex-start; }
+.route-top .tag { margin-top: 3px; }
+.rt-name em { padding: 2px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-style: normal; font-weight: 600; letter-spacing: 0; }
+.journey { margin-bottom: 4px; }

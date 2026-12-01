@@ -740,11 +740,11 @@ function routeCard(route, data, n, isSaved) {
       '<div class="map-tools">' + journeyIcons(route) + '<button type="button" class="ic-btn" data-ics="' + route.rank + '" title="Add to calendar" aria-label="Add to calendar">' + CAL_ICON + '</button></div>' +
       '<div class="map-legend" id="legend-' + r + '">' + legend + '</div></div></div>';
   return '<article class="route' + (route.recommended ? ' featured' : '') + '" style="animation-delay:' + n * 45 + 'ms"><div class="route-main"><div class="route-content">' +
-    '<div class="route-top">' + tags + '<span class="card-icons">' + journeyIcons(route) + '<button class="save-route' + (isSaved ? ' saved' : '') + '" data-save="' + route.rank + '" title="Save journey" aria-label="Save journey" aria-pressed="' + isSaved + '">' + (isSaved ? '♥' : '♡') + '</button></span></div>' +
+    '<div class="route-top">' + tags + '<h3 class="rt-name">' + route.legs.map((l) => '<span><small>' + esc(l.trainNo) + '</small>' + esc(l.trainName) + (l.days.length < 7 ? '<em>' + esc(daysText(l.days)) + '</em>' : '') + '</span>').join('<i aria-hidden="true">→</i>') + '</h3><span class="card-icons">' + journeyIcons(route) + '<button class="save-route' + (isSaved ? ' saved' : '') + '" data-save="' + route.rank + '" title="Save journey" aria-label="Save journey" aria-pressed="' + isSaved + '">' + (isSaved ? '♥' : '♡') + '</button></span></div>' +
     '<div class="journey"><div class="end"><div class="time">' + clock(route.depart) + '</div><div class="code">' + esc(first) + '</div><div class="name">' + name(first) + '</div></div>' +
     '<div class="track-wrap"><div class="dur">' + esc(route.durationText) + '</div><div class="track">' + track + '</div><div class="via">' + via + '</div></div>' +
     '<div class="end arr"><div class="time">' + clock(route.arrive) + '</div><div class="code">' + esc(last) + '</div><div class="name">' + name(last) + '</div></div></div>' +
-    '<div class="trains">' + trains + '</div></div>' +
+    '</div>' +
     '<div class="route-side"><b class="fare">₹' + route.fareEstimate + '</b><span>onwards</span>' + (route.changes ? '<span class="wait-sum">' + esc(route.waitText) + ' wait</span>' : '') + crowdPill(worst) + '</div></div>' +
     '<button type="button" class="details-toggle" data-details="' + route.rank + '" aria-expanded="false" aria-controls="details-' + route.rank + '"><span>Journey details</span>' + CHEVRON + '</button>' +
     '<div class="route-details" id="details-' + route.rank + '"><div class="details-inner"><div class="details-pad">' + details + '</div></div></div></article>';
