@@ -582,3 +582,12 @@ body.dark .stop-tip.end { --tc: #e6eaf3; } body.dark .tear-pin.end { --pc: #3341
 .sv-empty b { color: var(--ink); font-size: 15px; }
 .sv-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 6px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 22px; }
 .sv-codes em { margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-family: inherit; font-size: 10px; font-style: normal; font-weight: 700; letter-spacing: 0; }
+
+/* Satellite / map switch */
+.map-switch { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .92); box-shadow: 0 4px 14px rgba(15, 23, 42, .25); backdrop-filter: blur(8px); }
+.map-switch button { padding: 6px 12px; border: 0; border-radius: 999px; background: transparent; color: #475569; font: 700 12px "Plus Jakarta Sans", sans-serif; cursor: pointer; }
+.map-switch button.on { background: #0f172a; color: #fff; }
+.leaflet-left .map-switch { margin-left: 14px !important; margin-top: 8px !important; }
+/* On satellite imagery the route lines and pins need a light halo */
+.is-satellite .leaflet-overlay-pane path { filter: drop-shadow(0 0 2px rgba(255, 255, 255, .85)); }
+.jmap.is-satellite { background: #0b1220; }

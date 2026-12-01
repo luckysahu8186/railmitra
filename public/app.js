@@ -426,14 +426,50 @@ function loadLeaflet() {
 const LEG_COLORS = ["#4f46e5", "#f26b1d", "#0d9488", "#db2777"];
 // Quiet grey basemap (Esri, no key needed) that follows the light/dark theme,
 // with place names on a separate layer so the train lines stay readable.
-const addTiles = (map) => {
-  const attribution = "Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors";
-  if (!document.body.classList.contains("dark")) { // colourful street map
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 17, attribution }).addTo(map); return;
+// Satellite imagery with place names on top (default), or the street map;
+// a small switch on the map flips between them and remembers the choice.
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const ATTR = "Imagery &copy; Esri, Maxar, Earthstar Geographics &middot; Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors";
+let mapStyle = "satellite";
+try { mapStyle = localStorage.getItem("railmitra-map") || "satellite"; } catch { /* storage blocked */ }
+const allMaps = new Set();
+function styleLayers(style) {
+  if (style === "satellite") return [
+    L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, attribution: ATTR }),
+    L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, pane: "overlayPane" })
+  ];
+  if (document.body.classList.contains("dark")) return [
+    L.tileLayer(ESRI + "Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: ATTR }),
+    L.tileLayer(ESRI + "Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, pane: "overlayPane", opacity: .9 })
+  ];
+  return [L.tileLayer(ESRI + "World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 17, attribution: ATTR })];
+}
+function setMapStyle(map, style) {
+  (map._rmLayers || []).forEach((l) => map.removeLayer(l));
+  map._rmLayers = styleLayers(style); map._rmLayers.forEach((l) => l.addTo(map));
+  map.getContainer().classList.toggle("is-satellite", style === "satellite");
+  const box = map._rmSwitch; if (box) box.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.style === style));
+}
+let MapSwitch = null; // made once Leaflet has loaded
+const makeMapSwitch = () => L.Control.extend({
+  options: { position: "topleft" },
+  onAdd(map) {
+    const box = L.DomUtil.create("div", "map-switch");
+    box.innerHTML = '<button type="button" data-style="satellite">Satellite</button><button type="button" data-style="map">Map</button>';
+    L.DomEvent.disableClickPropagation(box);
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-style]"); if (!b) return;
+      mapStyle = b.dataset.style; try { localStorage.setItem("railmitra-map", mapStyle); } catch { /* ignore */ }
+      allMaps.forEach((m) => setMapStyle(m, mapStyle));
+    });
+    map._rmSwitch = box; return box;
   }
-  const base = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_";
-  L.tileLayer(base + "Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution }).addTo(map);
-  L.tileLayer(base + "Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, pane: "overlayPane", opacity: .9 }).addTo(map);
+});
+const addTiles = (map) => {
+  allMaps.add(map); map.on("unload", () => allMaps.delete(map));
+  MapSwitch ||= makeMapSwitch();
+  new MapSwitch().addTo(map);
+  setMapStyle(map, mapStyle);
 };
 const pinIcon = (label, color, ring) => L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13],
   html: '<span class="map-pin' + (ring ? ' ring' : '') + '" style="--c:' + color + '">' + label + '</span>' });
