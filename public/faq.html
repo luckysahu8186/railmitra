@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1a3a"><title>FAQ — RailMitra</title>
+  <meta name="description" content="Answers about searching, fares, classes, crowd, coaches and live data on RailMitra.">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="icon" href="img/favicon.png" type="image/png"><link rel="apple-touch-icon" href="img/logo.jpg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body class="page">
+  <header class="site-nav on-photo">
+    <div class="nav-inner">
+      <a class="brand" href="./"><img class="brand-mark" src="img/logo.jpg" width="34" height="34" alt=""><span>Rail<b>Mitra</b></span></a>
+      <nav class="nav-links" id="navLinks" aria-label="Main">
+        <a href="./">Home</a>
+        <a href="./?mode=train">Find a train</a>
+        <a href="faq.html" aria-current="page">FAQ</a>
+        <a href="about.html">About</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="nav-btn" id="themeBtn" type="button" title="Switch theme" aria-label="Switch between light and dark theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+        <button class="nav-btn menu-btn" id="menuBtn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <section class="page-hero">
+    <img src="img/hero-train.jpg" alt="Orange Vande Bharat Sleeper Express">
+    <div class="wrap"><p class="section-kicker">Help</p><h1>Frequently asked questions</h1><p>Searching, fares, crowd, coaches and live data.</p></div>
+  </section>
+
+  <main class="wrap prose">
+    <div class="faq-group">
+      <h2>Using RailMitra</h2>
+      <details class="faq-item"><summary>How do I search for a train journey?</summary><div class="answer"><p>Type the station you start from and the station you want to reach (a name or a code such as NDLS both work), pick a date and press search. Small spelling mistakes are fine; pick the right station from the suggestions.</p><p>Results list direct trains first where they are fast, plus journeys with one or two changes when they save time.</p></div></details>
+      <details class="faq-item"><summary>What does “Changes” mean?</summary><div class="answer"><p>A change is when you get off one train and board another. Choose <strong>Direct only</strong> for no changes, or allow up to one or two. RailMitra only suggests changes with at least 30 minutes and at most 12 hours of waiting.</p></div></details>
+      <details class="faq-item"><summary>Can I look up one train by its number?</summary><div class="answer"><p>Yes. Switch to <strong>Find a train</strong> and type a train number (for example 12919) or part of its name. You get every halt, arrival and departure times, the days it runs, fares and its usual coach layout.</p></div></details>
+      <details class="faq-item"><summary>Can I book tickets on RailMitra?</summary><div class="answer"><p>No. RailMitra helps you plan. Book on the official <a href="https://www.irctc.co.in" target="_blank" rel="noopener">IRCTC</a> website or app, or at a railway reservation counter.</p></div></details>
+      <details class="faq-item"><summary>Why is a train I know missing on my date?</summary><div class="answer"><p>Each train runs only on certain days, counted from the station you board at. If it does not run that day, it is not shown. The timetable is also a community snapshot, so very new or recently changed trains may be missing.</p></div></details>
+    </div>
+
+    <div class="faq-group">
+      <h2>Fares and classes</h2>
+      <details class="faq-item"><summary>How are fares worked out?</summary><div class="answer"><p>Fares are <strong>estimates</strong>. We measure the distance along the stations the train stops at, then apply approximate per-kilometre rates for each class, plus reservation and superfast charges. Longer trips get a lower rate per kilometre, as on Indian Railways, and premium trains such as Rajdhani, Shatabdi and Vande Bharat cost more.</p><p>In our checks they are usually close to the real fare, but always confirm the price on IRCTC before booking.</p></div></details>
+      <details class="faq-item"><summary>What do 1A, 2A, 3A, SL and the other class codes mean?</summary><div class="answer"><p><strong>1A</strong> First AC · <strong>2A</strong> AC 2-tier · <strong>3A</strong> AC 3-tier · <strong>3E</strong> AC 3 Economy · <strong>EC</strong> Executive Chair Car · <strong>CC</strong> AC Chair Car · <strong>SL</strong> Sleeper · <strong>2S</strong> Second Sitting · <strong>GN</strong> General (unreserved).</p></div></details>
+      <details class="faq-item"><summary>What is the “onwards” price on a journey?</summary><div class="answer"><p>It is the cheapest reserved class for that journey, added up over every train in it. Open <strong>Journey details</strong> to see the fare for every class.</p></div></details>
+    </div>
+
+    <div class="faq-group">
+      <h2>Crowd and coaches</h2>
+      <details class="faq-item"><summary>What does the crowd level mean?</summary><div class="answer"><p>It is an estimate of how full a train or class usually is, from Low to Very high. It is based on the train type, the class (general coaches are usually the most crowded), office rush hours on local trains, and busier Friday and Sunday travel. There is no public live occupancy data, so it is a guide only.</p></div></details>
+      <details class="faq-item"><summary>Is the coach layout exact?</summary><div class="answer"><p>It is the <strong>usual</strong> coach order for that type of train, starting from the engine, for example H1, A1–A5, B1–B11. Real trains can differ, so check the coach position display at the station. With a RailRadar key set up, <strong>Actual coaches</strong> shows the real composition.</p></div></details>
+      <details class="faq-item"><summary>How do I know if a train has a pantry car?</summary><div class="answer"><p>Each train shows <strong>Pantry car</strong> or <strong>No pantry car</strong>. Rajdhani, Duronto, Humsafar and long Mail/Express trains usually have one. On Shatabdi and Vande Bharat, meals are served at your seat. Otherwise you can order e-catering on IRCTC.</p></div></details>
+    </div>
+
+    <div class="faq-group">
+      <h2>Live data</h2>
+      <details class="faq-item"><summary>Why do “Check seats” or “Actual coaches” say a key is missing?</summary><div class="answer"><p>Live seat availability and real coach lists come from two free third-party services that each need a key. Without the keys, everything else in RailMitra still works.</p></div></details>
+      <details class="faq-item"><summary>Is the live data official?</summary><div class="answer"><p>No. The services are not part of Indian Railways or IRCTC. Treat their answers as a quick check and confirm on IRCTC.</p></div></details>
+    </div>
+
+  </main>
+
+  <footer class="site-foot">
+    <div class="foot-inner">
+      <div class="foot-brand"><a class="brand" href="./"><img class="brand-mark" src="img/logo.jpg" width="30" height="30" alt=""><span>Rail<b>Mitra</b></span></a><p>A student project. Plan trips across Indian Railways; book on IRCTC.</p></div>
+      <nav class="foot-links" aria-label="Footer">
+        <a href="about.html">About</a><a href="faq.html">FAQ</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a>
+      </nav>
+    </div>
+    <p class="foot-note">Timetable data is a community snapshot; fares, crowd and coaches are estimates. · <a href="about.html#credits">Photo credits</a></p>
+  </footer>
+  <script src="site.js"></script>
+</body>
+</html>

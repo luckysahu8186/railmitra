@@ -120,12 +120,9 @@ async function init() {
   stations = list.reduce((map, station) => (map[station.code] = station.name, map), {});
   popularity = list.reduce((map, station) => (map[station.code] = station.trains || 0, map), {});
   fetch("/api/health").then((r) => r.json()).then((h) => {
-    document.querySelector(".live-pill").innerHTML = "<span></span> " + (h.data === "india" ? "All-India timetable" : "Demo timetable");
-    $("heroStats").innerHTML = "<div><b>" + h.stations.toLocaleString("en-IN") + "</b>stations</div><div><b>" + h.trains.toLocaleString("en-IN") + "</b>trains</div><div><b>≤ 2</b>changes per journey</div>";
+    $("heroStats").textContent = h.stations.toLocaleString("en-IN") + " stations · " + h.trains.toLocaleString("en-IN") + " trains · direct and connecting journeys";
   }).catch(() => {});
   const d = new Date(); d.setDate(d.getDate() + 1); $("date").value = isoDate(d);
-  const theme = localStorage.getItem("railmitra-theme");
-  if (theme === "dark" || (!theme && matchMedia("(prefers-color-scheme: dark)").matches)) document.body.classList.add("dark");
   setSortTab();
   renderQuickDates(); updateSavedCount();
 }
@@ -153,7 +150,6 @@ $("advancedToggle").onclick = () => {
   $("advancedToggle").setAttribute("aria-expanded", open);
   $("advancedToggle").innerHTML = (open ? "Fewer" : "More") + ' options <span>' + (open ? "－" : "＋") + '</span>';
 };
-$("themeBtn").onclick = () => { document.body.classList.toggle("dark"); localStorage.setItem("railmitra-theme", document.body.classList.contains("dark") ? "dark" : "light"); };
 function setSortTab() { document.querySelectorAll("[data-sort]").forEach((b) => b.classList.toggle("active", b.dataset.sort === $("sortBy").value)); }
 document.querySelectorAll("[data-sort]").forEach((b) => b.onclick = () => {
   $("sortBy").value = b.dataset.sort; setSortTab();
@@ -192,7 +188,7 @@ $("search").onsubmit = async (e) => {
   const bad = !fromCode ? $("from").value : !toCode ? $("to").value : null;
   if (bad !== null) {
     $("status").textContent = stationProblem(bad);
-    $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; $("toolbar").hidden = true; $("flex").hidden = true; return;
+    $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; $("toolbar").hidden = true; $("flex").hidden = true; showResults(true); return;
   }
   $("from").value = stationLabel(fromCode); $("to").value = stationLabel(toCode);
   const params = new URLSearchParams({ from: fromCode, to: toCode, date: $("date").value, sortBy: $("sortBy").value, maxChanges: $("maxChanges").value });
@@ -205,12 +201,19 @@ $("search").onsubmit = async (e) => {
   try {
     const res = await fetch("/api/search?" + params); const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Search failed");
-    lastData = data; renderResults(data); renderQuickDates();
+    lastData = data; renderResults(data); renderQuickDates(); showResults();
     $("shareBtn").hidden = false; $("shareBtn").dataset.link = location.origin + "/?" + new URLSearchParams({ from: fromCode, to: toCode, date: $("date").value });
     if (data.count) loadFlex(data); else $("flex").hidden = true;
-  } catch (err) { $("status").textContent = err.message; $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; }
+  } catch (err) { $("status").textContent = err.message; $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; showResults(true); }
   finally { document.querySelector(".primary").classList.remove("loading"); $("results").classList.remove("busy"); }
 };
+
+// Results replace the home sections and scroll into view below the photo.
+function showResults(keepHome) {
+  if (!keepHome) document.body.classList.add("searched");
+  const top = $("resultsTop").getBoundingClientRect().top + window.scrollY - 80;
+  if (window.scrollY < top - 40) window.scrollTo({ top, behavior: "smooth" });
+}
 
 function clock(c) { return esc(c.time) + (c.dayOffset > 0 ? ' <small>+' + c.dayOffset + 'd</small>' : ''); }
 
@@ -508,7 +511,8 @@ function setMode(mode) {
   document.querySelectorAll("[data-mode]").forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
   $("search").hidden = mode !== "journey"; $("trainForm").hidden = mode !== "train";
   $("toolbar").hidden = true; $("flex").hidden = true; $("shareBtn").hidden = true; $("results").innerHTML = "";
-  $("eyebrowResult").textContent = "Ready when you are"; $("status").className = "";
+  $("eyebrowResult").textContent = "Ready when you are"; $("status").className = ""; document.body.classList.remove("searched");
+  document.querySelector(".search-extras").hidden = mode === "train"; $("advanced").classList.remove("open");
   $("status").textContent = mode === "train" ? "Look up any train's full timetable" : "Find your perfect connection";
 }
 document.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
@@ -547,7 +551,7 @@ $("trainForm").onsubmit = async (e) => {
     if (!no) { const hits = await (await fetch("/api/train-search?q=" + encodeURIComponent(text))).json(); if (!hits.length) throw new Error('No train matches "' + text + '"'); no = hits[0].no; }
     const res = await fetch("/api/train/" + encodeURIComponent(no)); const t = await res.json();
     if (!res.ok) throw new Error(t.error);
-    renderTrain(t);
+    renderTrain(t); showResults();
     $("shareBtn").hidden = false; $("shareBtn").dataset.link = location.origin + "/?" + new URLSearchParams({ train: t.no });
   } catch (err) { $("status").textContent = err.message; $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; }
 };
@@ -582,6 +586,7 @@ $("shareBtn").onclick = async () => {
 function openSharedLink() {
   const q = new URLSearchParams(location.search);
   if (q.get("train")) { setMode("train"); $("trainQ").value = q.get("train"); $("trainForm").requestSubmit(); }
+  else if (q.get("mode") === "train") { setMode("train"); $("trainQ").focus(); }
   else if (q.get("from") && q.get("to") && stations[q.get("from")] && stations[q.get("to")]) {
     $("from").value = stationLabel(q.get("from")); $("to").value = stationLabel(q.get("to"));
     if (/^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "")) $("date").value = q.get("date");

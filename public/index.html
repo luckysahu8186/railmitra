@@ -2,96 +2,136 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1a3a"><title>RailMitra — Smart Journey Planner</title>
+  <meta name="theme-color" content="#0b1a3a"><title>RailMitra — Train journey planner</title>
+  <meta name="description" content="Plan train journeys between any two of 8,550 Indian Railways stations, with connections, fares by class, crowd and coach layout.">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
   <link rel="icon" href="img/favicon.png" type="image/png"><link rel="apple-touch-icon" href="img/logo.jpg">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="site.css">
 </head>
-<body>
-  <header class="topbar">
-    <div class="nav wrap">
-      <a class="brand" href="#">
-        <img class="brand-mark" src="img/logo.jpg" width="40" height="40" alt="">
-        <span>Rail<b>Mitra</b></span>
-      </a>
-      <nav>
-        <div class="live-pill"><span></span> Demo timetable</div>
-        <button class="icon-btn" id="savedBtn" title="Saved journeys" aria-label="Saved journeys"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg><span id="savedCount">0</span></button>
-        <button class="icon-btn" id="themeBtn" title="Toggle theme" aria-label="Toggle theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+<body class="home">
+  <header class="site-nav on-photo">
+    <div class="nav-inner">
+      <a class="brand" href="./"><img class="brand-mark" src="img/logo.jpg" width="34" height="34" alt=""><span>Rail<b>Mitra</b></span></a>
+      <nav class="nav-links" id="navLinks" aria-label="Main">
+        <a href="./" aria-current="page">Home</a>
+        <a href="./?mode=train">Find a train</a>
+        <a href="faq.html">FAQ</a>
+        <a href="about.html">About</a>
       </nav>
+      <div class="nav-actions">
+        <button class="nav-btn" id="savedBtn" type="button" title="Saved journeys" aria-label="Saved journeys"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg><span id="savedCount">0</span></button>
+        <button class="nav-btn" id="themeBtn" type="button" title="Switch theme" aria-label="Switch between light and dark theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+        <button class="nav-btn menu-btn" id="menuBtn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      </div>
     </div>
   </header>
 
-  <main>
-    <section class="hero">
-      <div class="wrap hero-inner">
-        <p class="eyebrow">Smart train journey planner</p>
-        <h1>Every station in India,<br><span>one smart route</span></h1>
-        <p class="hero-sub">Direct trains and connections with up to two changes, ranked by time, waiting and fare.</p>
-        <div class="hero-stats" id="heroStats"></div>
-      </div>
-    </section>
+  <section class="hero" aria-label="Search trains">
+    <div class="hero-photo" role="img" aria-label="Konkan Express crossing the bridge at Dudhsagar Falls"></div>
+    <div class="hero-inner">
+      <h1>Where to next?</h1>
+      <p class="hero-sub" id="heroStats">Every station in India. Direct trains and smart connections.</p>
 
-    <div class="wrap content">
       <div class="mode-tabs" role="tablist" aria-label="Search mode">
-        <button type="button" class="active" data-mode="journey" role="tab" aria-selected="true">Plan a journey</button>
-        <button type="button" data-mode="train" role="tab" aria-selected="false">Find a train</button>
+        <button type="button" class="active" data-mode="journey" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14M9 20l-2 2M15 20l2 2"/></svg>Plan a journey</button>
+        <button type="button" data-mode="train" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Find a train</button>
       </div>
-      <form id="trainForm" class="search-card" hidden>
-        <div class="train-row">
-          <label class="field"><span>Train number or name</span>
-            <div class="station-box"><input id="trainQ" autocomplete="off" placeholder="e.g. 12919 or Malwa" role="combobox" aria-autocomplete="list" aria-controls="train-suggest"><ul class="suggest" id="train-suggest" role="listbox" hidden></ul></div>
-          </label>
-          <button type="submit" class="primary"><span>Show timetable</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        </div>
-      </form>
-      <form id="search" class="search-card">
-        <div class="journey-row">
-          <label class="field"><span>From</span>
-            <div class="station-box input-icon"><i class="dot-from" aria-hidden="true"></i><input id="from" autocomplete="off" placeholder="Station name or code" role="combobox" aria-autocomplete="list" aria-controls="from-suggest" required><ul class="suggest" id="from-suggest" role="listbox" hidden></ul></div>
-          </label>
-          <button type="button" id="swap" class="swap" title="Swap stations" aria-label="Swap stations"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
-          <label class="field"><span>To</span>
-            <div class="station-box input-icon"><i class="dot-to" aria-hidden="true"></i><input id="to" autocomplete="off" placeholder="Station name or code" role="combobox" aria-autocomplete="list" aria-controls="to-suggest" required><ul class="suggest" id="to-suggest" role="listbox" hidden></ul></div>
-          </label>
-          <label class="field date-field"><span>Travel date</span><input type="date" id="date" required></label>
-          <button type="submit" class="primary"><span>Search</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        </div>
-        <div class="form-foot">
-          <div id="quickDates" class="quick-dates"></div>
-          <button type="button" class="advanced-toggle" id="advancedToggle" aria-expanded="false">More options <span>＋</span></button>
-        </div>
-        <div class="advanced" id="advanced">
-          <label class="field"><span>Arrive by <small>(optional)</small></span><input type="datetime-local" id="arriveBy"></label>
-          <label class="field"><span>Maximum changes</span><select id="maxChanges"><option value="0">Direct only</option><option value="1">Up to 1</option><option value="2" selected>Up to 2</option></select></label>
-        </div>
+
+      <form id="search" class="search-bar" autocomplete="off">
+        <label class="sb-seg seg-station"><span class="seg-label">From</span>
+          <span class="station-box"><input id="from" placeholder="Departure station" role="combobox" aria-autocomplete="list" aria-controls="from-suggest" aria-expanded="false" required><ul class="suggest" id="from-suggest" role="listbox" hidden></ul></span>
+        </label>
+        <button type="button" id="swap" class="swap" title="Swap stations" aria-label="Swap stations"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
+        <label class="sb-seg seg-station"><span class="seg-label">To</span>
+          <span class="station-box"><input id="to" placeholder="Arrival station" role="combobox" aria-autocomplete="list" aria-controls="to-suggest" aria-expanded="false" required><ul class="suggest" id="to-suggest" role="listbox" hidden></ul></span>
+        </label>
+        <label class="sb-seg seg-date"><span class="seg-label">Journey date</span><input type="date" id="date" required></label>
+        <label class="sb-seg seg-changes"><span class="seg-label">Changes</span>
+          <select id="maxChanges"><option value="0">Direct only</option><option value="1">Up to 1</option><option value="2" selected>Up to 2</option></select>
+        </label>
+        <button type="submit" class="go primary" aria-label="Search trains"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span></button>
         <input type="hidden" id="sortBy" value="smart">
       </form>
 
-      <div id="savedPanel" class="saved-panel" hidden></div>
+      <form id="trainForm" class="search-bar train-bar" autocomplete="off" hidden>
+        <label class="sb-seg seg-train"><span class="seg-label">Train number or name</span>
+          <span class="station-box"><input id="trainQ" placeholder="e.g. 12919 or Malwa Express" role="combobox" aria-autocomplete="list" aria-controls="train-suggest"><ul class="suggest" id="train-suggest" role="listbox" hidden></ul></span>
+        </label>
+        <button type="submit" class="go" aria-label="Show timetable"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Show timetable</span></button>
+      </form>
 
-      <section class="results-heading">
-        <div><p id="eyebrowResult" class="section-kicker">Ready when you are</p><h2 id="status" aria-live="polite">Find your perfect connection</h2></div>
-        <div class="head-actions"><button id="shareBtn" class="ghost-btn" type="button" hidden>Share search</button><button id="printBtn" class="ghost-btn" type="button">Print / Save PDF</button></div>
-      </section>
-      <div class="flex-strip" id="flex" hidden></div>
-      <div class="toolbar" id="toolbar" hidden>
-        <div class="sort-tabs" id="sortTabs" role="tablist" aria-label="Sort routes">
-          <button type="button" data-sort="smart">Smartest</button>
-          <button type="button" data-sort="duration">Fastest</button>
-          <button type="button" data-sort="changes">Fewest changes</button>
-          <button type="button" data-sort="arrival">Earliest arrival</button>
-          <button type="button" data-sort="wait">Least waiting</button>
-          <button type="button" data-sort="fare">Cheapest</button>
-          <button type="button" data-sort="crowd">Least crowded</button>
-        </div>
+      <div class="search-extras">
+        <div id="quickDates" class="quick-dates"></div>
+        <button type="button" class="advanced-toggle" id="advancedToggle" aria-expanded="false" aria-controls="advanced">More options <span>＋</span></button>
       </div>
-      <section id="results" class="results"></section>
-      <p class="notice">Demonstration results only. Fares are estimates and train information is not live. <button class="link-btn" id="clearSaved" type="button">Clear saved journeys</button><br><span class="credit">Header photo: Vande Bharat Sleeper Express by <a href="https://commons.wikimedia.org/wiki/File:Vande_Bharat_Sleeper_Express_(Jul_%2726).jpg" target="_blank" rel="noopener">Sameer2905</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</span></p>
+      <div class="advanced" id="advanced">
+        <label class="adv-field"><span>Arrive by <small>(optional)</small></span><input type="datetime-local" id="arriveBy"></label>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap content" id="main">
+    <div id="savedPanel" class="saved-panel" hidden></div>
+
+    <section class="results-heading" id="resultsTop">
+      <div><p id="eyebrowResult" class="section-kicker">Ready when you are</p><h2 id="status" aria-live="polite">Find your perfect connection</h2></div>
+      <div class="head-actions"><button id="shareBtn" class="ghost-btn" type="button" hidden>Share search</button><button id="printBtn" class="ghost-btn" type="button">Print / Save PDF</button></div>
+    </section>
+    <div class="flex-strip" id="flex" hidden></div>
+    <div class="toolbar" id="toolbar" hidden>
+      <div class="sort-tabs" id="sortTabs" role="tablist" aria-label="Sort routes">
+        <button type="button" data-sort="smart">Smartest</button>
+        <button type="button" data-sort="duration">Fastest</button>
+        <button type="button" data-sort="changes">Fewest changes</button>
+        <button type="button" data-sort="arrival">Earliest arrival</button>
+        <button type="button" data-sort="wait">Least waiting</button>
+        <button type="button" data-sort="fare">Cheapest</button>
+        <button type="button" data-sort="crowd">Least crowded</button>
+      </div>
+    </div>
+    <section id="results" class="results"></section>
+
+    <div class="home-extras">
+      <section class="block" aria-labelledby="popularTitle">
+        <div class="block-head"><p class="section-kicker">Popular journeys</p><h2 id="popularTitle">Start with a favourite route</h2></div>
+        <div class="route-tiles">
+          <a class="tile" href="./?from=NDLS&amp;to=MMCT"><img src="img/card-rajdhani.jpg" alt="Rajdhani Express hauled by a WAP-7 locomotive" loading="lazy"><span class="tile-text"><b>New Delhi → Mumbai Central</b><small>Overnight Rajdhani corridor</small></span></a>
+          <a class="tile" href="./?from=MS&amp;to=RMM"><img src="img/card-pamban.jpg" alt="Train crossing the Pamban sea bridge" loading="lazy"><span class="tile-text"><b>Chennai Egmore → Rameswaram</b><small>Across the Pamban sea bridge</small></span></a>
+          <a class="tile" href="./?from=SBC&amp;to=MYS"><img src="img/card-vandebharat.jpg" alt="Orange Vande Bharat Express at a platform" loading="lazy"><span class="tile-text"><b>KSR Bengaluru → Mysuru</b><small>Short hop, many trains a day</small></span></a>
+          <a class="tile" href="./?from=HWH&amp;to=NDLS"><img src="img/card-shatabdi.jpg" alt="Blue Shatabdi Express coaches at a station" loading="lazy"><span class="tile-text"><b>Howrah → New Delhi</b><small>East to north, day and night</small></span></a>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="whyTitle">
+        <div class="block-head"><p class="section-kicker">Why RailMitra</p><h2 id="whyTitle">Everything you check before booking, in one place</h2></div>
+        <div class="why">
+          <div><span class="why-icon" aria-hidden="true">⇄</span><h3>Smart connections</h3><p>No direct train? We find routes with up to two changes and safe waiting times.</p></div>
+          <div><span class="why-icon" aria-hidden="true">₹</span><h3>Fare for every class</h3><p>Sleeper to First AC, side by side, with how crowded each class usually is.</p></div>
+          <div><span class="why-icon" aria-hidden="true">🍽</span><h3>Coaches and pantry</h3><p>See the usual coach order from the engine and whether there is a pantry car.</p></div>
+        </div>
+      </section>
+
+      <section class="block faq-teaser">
+        <div><h2>Questions?</h2><p>How fares are estimated, what “crowd” means, and how to book.</p></div>
+        <a class="pill-link" href="faq.html">Read the FAQ</a>
+      </section>
     </div>
   </main>
+
+  <footer class="site-foot">
+    <div class="foot-inner">
+      <div class="foot-brand"><a class="brand" href="./"><img class="brand-mark" src="img/logo.jpg" width="30" height="30" alt=""><span>Rail<b>Mitra</b></span></a><p>A student project. Plan trips across Indian Railways; book on IRCTC.</p></div>
+      <nav class="foot-links" aria-label="Footer">
+        <a href="about.html">About</a><a href="faq.html">FAQ</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a>
+      </nav>
+    </div>
+    <p class="foot-note">Timetable data is a community snapshot; fares, crowd and coaches are estimates. <button class="link-btn" id="clearSaved" type="button">Clear saved journeys</button> · <a href="about.html#credits">Photo credits</a></p>
+  </footer>
+
   <div class="toast" id="toast" role="status" hidden></div>
+  <script src="site.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
