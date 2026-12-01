@@ -438,11 +438,11 @@ const allMaps = new Set();
 function styleLayers(style) {
   if (style === "satellite") return [
     L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, attribution: ATTR }),
-    L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, pane: "overlayPane" })
+    L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, pane: "labels" })
   ];
   if (document.body.classList.contains("dark")) return [
     L.tileLayer(ESRI + "Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: ATTR }),
-    L.tileLayer(ESRI + "Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, pane: "overlayPane", opacity: .9 })
+    L.tileLayer(ESRI + "Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, pane: "labels", opacity: .9 })
   ];
   return [L.tileLayer(ESRI + "World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 17, attribution: ATTR })];
 }
@@ -468,6 +468,10 @@ const makeMapSwitch = () => L.Control.extend({
   }
 });
 const addTiles = (map) => {
+  // Place names sit above the imagery but below the route lines and pins.
+  if (!map.getPane("labels")) { const pane = map.createPane("labels"); pane.style.zIndex = 350; pane.style.pointerEvents = "none"; }
+  // Keep the map sized to its box when the layout changes (resize, rotate, panel open).
+  if (window.ResizeObserver && !map._rmResize) { let t = 0; map._rmResize = new ResizeObserver(() => { map.invalidateSize({ pan: false }); clearTimeout(t); t = setTimeout(() => map._rmFit && map._rmFit(), 150); }); map._rmResize.observe(map.getContainer()); }
   allMaps.add(map); map.on("unload", () => allMaps.delete(map));
   MapSwitch ||= makeMapSwitch();
   new MapSwitch().addTo(map);
@@ -506,7 +510,8 @@ async function drawMap(el, legs, coordsOf) {
         .bindTooltip(esc(stations[h.station] || h.station) + (time ? " · " + time : ""));
     });
   });
-  if (all.length) map.fitBounds(all, { padding: [24, 24] });
+  map._rmFit = () => all.length && map.fitBounds(all, { padding: [24, 24] });
+  map._rmFit();
   const box = el.closest(".train-card")?.querySelector(".status-box");
   if (box && box._pos) placeTrain(map, box._pos);
 }
@@ -565,7 +570,8 @@ function setMapLeg(rank, i, animate = true) {
   // Label only the two stations of the shown train; others on hover.
   (jm.pins || []).forEach((m, k) => { const el = m && m.getTooltip().getElement(); if (el) el.classList.toggle("dim", k !== i && k !== i + 1); if (m) m.setZIndexOffset(k === i || k === i + 1 ? 2000 : 1000); });
   const b = jm.legs[i] && jm.legs[i].bounds;
-  if (b) jm.map.flyToBounds(b, { padding: [40, 40], maxZoom: 10, duration: animate ? .8 : 0 });
+  if (b) jm.map._rmFit = () => jm.map.fitBounds(b, { padding: [50, 50], maxZoom: 10 });
+  if (b) { if (animate) jm.map.flyToBounds(b, { padding: [50, 50], maxZoom: 10, duration: .8 }); else jm.map._rmFit(); }
 }
 
 // Ticket carousel: one train at a time, arrows, dots, keys and swipe.
@@ -600,6 +606,9 @@ function fitTicketHeight(rank) {
   const box = $("tickets-" + rank); if (!box) return;
   const t = box.querySelectorAll(".ticket")[currentTicket(rank)];
   if (t) box.querySelector(".tk-viewport").style.height = t.offsetHeight + "px";
+  // The map beside the ticket grows with it: re-frame the shown train after the height animation.
+  const jm = journeyMaps.get(rank);
+  if (jm) { clearTimeout(jm._refit); jm._refit = setTimeout(() => { jm.map.invalidateSize({ pan: false }); jm.map._rmFit && jm.map._rmFit(); }, 400); }
 }
 
 function toggleMap(btn, legs, coordsOf) {

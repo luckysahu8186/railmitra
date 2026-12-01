@@ -848,3 +848,26 @@ body.dark .lv2-other { background: rgba(217, 119, 6, .12); border-bottom-color: 
 .route-top .tag { margin-top: 3px; }
 .rt-name em { padding: 2px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-style: normal; font-weight: 600; letter-spacing: 0; }
 .journey { margin-bottom: 4px; }
+
+/* Map: responsive */
+.jmap, .map { width: 100%; }
+@media (max-width: 860px) {
+  .jmap { height: min(60vh, 380px) !important; min-height: 280px; }
+  .map { height: min(60vh, 340px); }
+  .leaflet-tooltip.stop-tip { padding: 5px 8px 6px; border-radius: 10px; }
+  .stop-tip b { font-size: 11px; } .stop-tip span { font-size: 10px; } .stop-tip em { font-size: 9px; }
+  .map-tools { top: 8px; right: 8px; gap: 6px; } .map-tools .ic-btn { width: 36px; height: 36px; }
+  .map-legend { bottom: 26px; left: 8px; right: 8px; }
+  .map-legend button { padding: 4px 9px; font-size: 11px; }
+}
+@media (max-width: 480px) {
+  .leaflet-tooltip.stop-tip span { display: none; }
+  .map-switch button { padding: 5px 9px; font-size: 11px; }
+}
+@media (max-width: 860px) { .leaflet-control-attribution { max-width: 70%; font-size: 9px !important; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+/* Map stays in view beside a long ticket instead of stretching to its height */
+@media (min-width: 861px) {
+  .journey-split { align-items: start; }
+  .map-pane { position: sticky; top: 92px; height: min(calc(100vh - 120px), 680px); }
+  .jmap { flex: 1; min-height: 0; height: 100%; }
+}
