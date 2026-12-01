@@ -30,6 +30,18 @@ Open http://localhost:3000. Run checks with `npm test`.
 - Optional live seat availability and actual coach composition (needs free API keys, below)
 - Timetable and health API endpoints
 
+## Deploy on Vercel
+
+The repo is ready for Vercel: `public/` is served as static files and `api/index.js` runs the
+Express app as a serverless function for every `/api/*` request (see `vercel.json`).
+
+1. Open https://vercel.com/new, sign in with GitHub and import this repository.
+2. Keep the defaults (Framework Preset: Other) and press **Deploy**.
+3. Optional: add `IRCTC_DEV_KEY` and `RAILRADAR_KEY` under Project → Settings → Environment
+   Variables for live seats and coaches, then redeploy.
+
+Every push to `main` deploys again automatically.
+
 ## All-India timetable
 
 `data/india.json` holds about 8,550 Indian Railways stations and 9,800 trains, with only the
