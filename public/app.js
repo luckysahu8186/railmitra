@@ -182,7 +182,8 @@ function saveRoute(route) {
   const existing = list.findIndex((x) => x.key === key);
   if (existing >= 0) list.splice(existing, 1);
   else list.unshift({ key, from: stations[fromCode], to: stations[toCode], fromCode, toCode, date: $("date").value, route });
-  storeSaved(list.slice(0, 12)); updateSavedCount(); renderResults(lastData);
+  storeSaved(list.slice(0, 12)); updateSavedCount();
+  return existing < 0;
 }
 
 $("search").onsubmit = async (e) => {
@@ -197,7 +198,9 @@ $("search").onsubmit = async (e) => {
   const params = new URLSearchParams({ from: fromCode, to: toCode, date: $("date").value, sortBy: $("sortBy").value, maxChanges: $("maxChanges").value });
   if ($("arriveBy").value) params.set("arriveBy", $("arriveBy").value);
   $("status").textContent = "Finding the best connections..."; $("status").className = "";
-  $("eyebrowResult").textContent = "SEARCHING"; $("results").innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+  $("eyebrowResult").textContent = "SEARCHING";
+  if (lastData && $("results").querySelector(".route")) $("results").classList.add("busy");
+  else $("results").innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
   document.querySelector(".primary").classList.add("loading");
   try {
     const res = await fetch("/api/search?" + params); const data = await res.json();
@@ -206,7 +209,7 @@ $("search").onsubmit = async (e) => {
     $("shareBtn").hidden = false; $("shareBtn").dataset.link = location.origin + "/?" + new URLSearchParams({ from: fromCode, to: toCode, date: $("date").value });
     if (data.count) loadFlex(data); else $("flex").hidden = true;
   } catch (err) { $("status").textContent = err.message; $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; }
-  finally { document.querySelector(".primary").classList.remove("loading"); }
+  finally { document.querySelector(".primary").classList.remove("loading"); $("results").classList.remove("busy"); }
 };
 
 function clock(c) { return esc(c.time) + (c.dayOffset > 0 ? ' <small>+' + c.dayOffset + 'd</small>' : ''); }
@@ -260,9 +263,9 @@ async function runLive(btn) {
 $("results").addEventListener("click", (e) => { const b = e.target.closest(".live-box .live-btn"); if (b) runLive(b); });
 const classChips = (leg) => leg.classes.map((c) => '<span class="cls" title="' + esc(c.name) + '">' + esc(c.code) + '</span>').join("");
 // Fare and usual crowd for every class of a train, cheapest first.
+const fareRows = (t) => [...t.classes].sort((a, b) => a.fare - b.fare).map((c) => '<div class="fare-row"><span class="cls">' + esc(c.code) + '</span><span class="fare-name">' + esc(c.name) + '</span><b>₹' + c.fare + '</b>' + crowdPill(c.crowd) + '</div>').join("");
 const classTable = (t, title) => !t.classes.some((c) => c.fare != null) ? '' :
-  '<div class="fare-table"><div class="fare-head"><span>' + esc(title) + '</span>' + (t.km ? '<small>about ' + t.km + ' km</small>' : '') + '</div>' +
-  [...t.classes].sort((a, b) => a.fare - b.fare).map((c) => '<div class="fare-row"><span class="cls">' + esc(c.code) + '</span><span class="fare-name">' + esc(c.name) + '</span><b>₹' + c.fare + '</b>' + crowdPill(c.crowd) + '</div>').join("") + '</div>';
+  '<div class="fare-table"><div class="fare-head"><span>' + esc(title) + '</span>' + (t.km ? '<small>about ' + t.km + ' km</small>' : '') + '</div>' + fareRows(t) + '</div>';
 // Usual coach order from the engine, with pantry car and food on board.
 const COACH_NAMES = { "1A": "First AC", "2A": "AC 2-tier", "3A": "AC 3-tier", "3E": "AC 3 Economy", EC: "Executive Chair Car", CC: "AC Chair Car", SL: "Sleeper", "2S": "Second Sitting", GN: "General (unreserved)" };
 const KIND_NAMES = { pantry: "Pantry car (kitchen)", guard: "Guard, luggage and divyang coach", power: "Power car (generator)" };
@@ -409,8 +412,65 @@ $("results").addEventListener("click", (e) => {
   if (ics && lastData) downloadIcs(lastData.routes.find((r) => r.rank === Number(ics.dataset.ics)), lastData);
 });
 
+const CHEVRON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const SORT_LABELS = { smart: "Smartest", duration: "Fastest", changes: "Fewest changes", arrival: "Earliest arrival", wait: "Least waiting", fare: "Cheapest", crowd: "Least crowded" };
+// Sort tabs double as the summary: each shows the best value for its sort.
+function setSortValues(routes) {
+  const min = (f) => Math.min(...routes.map(f));
+  const fewest = min((r) => r.changes), firstIn = routes.find((r) => r.arriveAbs === min((x) => x.arriveAbs));
+  const values = routes.length ? {
+    smart: "Best overall", duration: routes.find((r) => r.durationMin === min((x) => x.durationMin)).durationText,
+    changes: fewest === 0 ? "Direct" : fewest + " change" + (fewest > 1 ? "s" : ""), arrival: firstIn.arrive.time + (firstIn.arrive.dayOffset ? " +" + firstIn.arrive.dayOffset + "d" : ""),
+    wait: min((r) => r.waitMin) === 0 ? "No wait" : routes.find((r) => r.waitMin === min((x) => x.waitMin)).waitText, fare: "₹" + min((r) => r.fareEstimate),
+    crowd: ["Low", "Moderate", "High", "Very high"][min((r) => r.crowdLevel)] + " crowd"
+  } : {};
+  document.querySelectorAll("[data-sort]").forEach((b) => { b.innerHTML = '<span>' + SORT_LABELS[b.dataset.sort] + '</span>' + (values[b.dataset.sort] ? '<small>' + esc(values[b.dataset.sort]) + '</small>' : ''); });
+}
+
+const runsText = (days) => CAL_ICON + (days.length === 7 ? 'Runs daily' : 'Runs ' + daysText(days));
+
+// One train of a journey: header, times, then Fares / Coaches / Live seats tabs.
+function legCard(leg, date) {
+  const tabs = [["fares", "Fares"], ["coaches", "Coaches"], ["live", "Live seats"]];
+  return '<div class="leg"><div class="leg-head"><span class="leg-no">' + esc(leg.trainNo) + '</span>' +
+    '<div class="leg-title"><strong>' + esc(leg.trainName) + '</strong><small>' + esc(leg.trainType) + ' · ' + esc(leg.durationText) + (leg.km ? ' · about ' + leg.km + ' km' : '') + '</small></div>' + crowdPill(leg.crowd) + '</div>' +
+    '<div class="leg-meta"><span class="' + (leg.days.length === 7 ? 'ok' : '') + '">' + runsText(leg.days) + '</span>' +
+    (leg.coaches ? '<span class="' + (leg.coaches.pantry ? 'ok' : '') + '">' + (leg.coaches.pantry ? '🍽 Pantry car' : 'No pantry car') + '</span>' : '') + '</div>' +
+    '<div class="leg-times"><div class="stop"><span class="t">' + clock(leg.dep) + '</span><span class="s">' + name(leg.from) + '<small>' + esc(leg.from) + '</small></span></div>' + haltList(leg.halts) +
+    '<div class="stop end-stop"><span class="t">' + clock(leg.arr) + '</span><span class="s">' + name(leg.to) + '<small>' + esc(leg.to) + '</small></span></div></div>' +
+    '<div class="leg-tabs" role="tablist">' + tabs.map(([k, label], i) => '<button type="button" role="tab" data-tab="' + k + '" aria-selected="' + (i === 0) + '"' + (i === 0 ? ' class="active"' : '') + '>' + label + '</button>').join("") + '</div>' +
+    '<div class="leg-panel active" data-panel="fares">' + (leg.classes.some((c) => c.fare != null) ? '<div class="fare-list">' + fareRows(leg) + '</div>' : '') + '<p class="panel-note">' + esc(leg.crowd.note) + '.</p></div>' +
+    '<div class="leg-panel" data-panel="coaches">' + coachStrip(leg) + '</div>' +
+    '<div class="leg-panel" data-panel="live">' + liveBox(leg, date) + '</div></div>';
+}
+
+function routeCard(route, data, n, isSaved) {
+  const first = route.path[0], last = route.path[route.path.length - 1];
+  // Proportional track: solid = riding, dashed = waiting at a change station.
+  const track = route.legs.map((leg, i) => (i > 0 ? '<i class="seg wait" style="flex:' + route.waits[i - 1].minutes + '"></i>' : '') + '<i class="seg ride" style="flex:' + leg.durationMin + '"></i>').join("");
+  const via = route.changes ? 'via ' + route.path.slice(1, -1).map(name).join(' · ') : 'Direct train';
+  const tags = (route.recommended ? '<span class="tag best">Best match</span>' : '') + (route.changes ? '<span class="tag">' + route.changes + ' change' + (route.changes > 1 ? 's' : '') + '</span>' : '<span class="tag direct">Direct</span>');
+  const trains = route.legs.map((leg) => '<span class="train-chip"><b>' + esc(leg.trainNo) + '</b><span>' + esc(leg.trainName) + '</span>' + (leg.days.length < 7 ? '<u>' + esc(daysText(leg.days)) + '</u>' : '') + '</span>').join('<i class="chip-sep" aria-hidden="true">→</i>');
+  const worst = route.legs.reduce((a, l) => (l.crowd.level > a.crowd.level ? l : a), route.legs[0]).crowd;
+  const details = route.legs.map((leg, i) => (i > 0 && route.waits[i - 1] ? '<div class="wait-note">Change at ' + name(leg.from) + ' · ' + esc(route.waits[i - 1].text) + ' wait</div>' : '') + legCard(leg, data.date)).join("") +
+    '<div class="route-actions"><button type="button" class="live-btn" data-map="' + route.rank + '">Show on map</button>' +
+    '<a class="live-btn" target="_blank" rel="noopener" href="' + whatsappLink(route, data) + '">Share on WhatsApp</a>' +
+    '<button type="button" class="live-btn" data-ics="' + route.rank + '">Add to calendar</button></div><div class="map" hidden></div>' +
+    '<p class="est-note">Fares, crowd and coach layout are estimates, not official IRCTC data. Check IRCTC before booking.</p>';
+  return '<article class="route' + (route.recommended ? ' featured' : '') + '" style="animation-delay:' + n * 45 + 'ms"><div class="route-main"><div class="route-content">' +
+    '<div class="route-top">' + tags + '<button class="save-route' + (isSaved ? ' saved' : '') + '" data-save="' + route.rank + '" title="Save journey" aria-label="Save journey" aria-pressed="' + isSaved + '">' + (isSaved ? '♥' : '♡') + '</button></div>' +
+    '<div class="journey"><div class="end"><div class="time">' + clock(route.depart) + '</div><div class="code">' + esc(first) + '</div><div class="name">' + name(first) + '</div></div>' +
+    '<div class="track-wrap"><div class="dur">' + esc(route.durationText) + '</div><div class="track">' + track + '</div><div class="via">' + via + '</div></div>' +
+    '<div class="end arr"><div class="time">' + clock(route.arrive) + '</div><div class="code">' + esc(last) + '</div><div class="name">' + name(last) + '</div></div></div>' +
+    '<div class="trains">' + trains + '</div></div>' +
+    '<div class="route-side"><b class="fare">₹' + route.fareEstimate + '</b><span>onwards</span>' + (route.changes ? '<span class="wait-sum">' + esc(route.waitText) + ' wait</span>' : '') + crowdPill(worst) + '</div></div>' +
+    '<button type="button" class="details-toggle" data-details="' + route.rank + '" aria-expanded="false" aria-controls="details-' + route.rank + '"><span>Journey details</span>' + CHEVRON + '</button>' +
+    '<div class="route-details" id="details-' + route.rank + '"><div class="details-inner"><div class="details-pad">' + details + '</div></div></div></article>';
+}
+
 function renderResults(data) {
-  $("toolbar").hidden = false;
+  $("toolbar").hidden = false; $("results").classList.remove("busy");
+  setSortValues(data.routes);
   if (!data.count) {
     $("eyebrowResult").textContent = "No matches"; $("status").textContent = "Try another date or route";
     $("results").innerHTML = '<div class="empty"><b>No suitable journey found</b>Remove the arrive-by time or allow more changes.</div>'; return;
@@ -418,44 +478,30 @@ function renderResults(data) {
   $("eyebrowResult").textContent = data.count + ' journey' + (data.count > 1 ? 's' : '') + ' found';
   $("status").textContent = stations[data.from] + ' → ' + stations[data.to];
   const keys = saved().map((x) => x.key);
-  const min = (f) => Math.min(...data.routes.map(f));
-  const fastest = data.routes.find((r) => r.durationMin === min((r) => r.durationMin));
-  const fewest = min((r) => r.changes);
-  const calm = ["Low", "Moderate", "High", "Very high"][min((r) => r.crowdLevel)];
-  const summary = '<div class="summary"><div><span>Fastest</span><b>' + esc(fastest.durationText) + '</b></div><div><span>Fewest changes</span><b>' + (fewest === 0 ? 'Direct' : fewest) + '</b></div><div><span>Lowest fare</span><b>₹' + min((r) => r.fareEstimate) + '</b></div><div><span>Least crowded</span><b>' + calm + '</b></div></div>' + crowdBoard(data.routes);
-
-  $("results").innerHTML = summary + data.routes.map((route, n) => {
-    const key = data.from + '-' + data.to + '-' + data.date + '-' + route.rank;
-    const isSaved = keys.includes(key);
-    const first = route.path[0], last = route.path[route.path.length - 1];
-    // Proportional track: solid = riding, dashed = waiting at a change station.
-    const track = route.legs.map((leg, i) => (i > 0 ? '<i class="seg wait" style="flex:' + route.waits[i - 1].minutes + '"></i>' : '') + '<i class="seg ride" style="flex:' + leg.durationMin + '"></i>').join("");
-    const via = route.changes ? 'via ' + route.path.slice(1, -1).map(name).join(' · ') : 'Direct train';
-    const tags = (route.recommended ? '<span class="tag best">Best match</span>' : '') + (route.changes ? '<span class="tag">' + route.changes + ' change' + (route.changes > 1 ? 's' : '') + '</span>' : '<span class="tag direct">Direct</span>');
-    const trains = route.legs.map((leg) => '<span class="train-chip" title="Runs from ' + name(leg.from) + ': ' + daysText(leg.days) + '"><b>' + esc(leg.trainNo) + '</b><span>' + esc(leg.trainName) + '</span><em>' + leg.classes.map((c) => esc(c.code)).join(" ") + '</em>' + (leg.coaches && leg.coaches.pantry ? '<i class="pc-tag" title="Pantry car on board">🍽</i>' : '') + (leg.days.length < 7 ? '<u>' + CAL_ICON + daysText(leg.days) + '</u>' : '') + '</span>').join("");
-    const worst = route.legs.reduce((a, l) => (l.crowd.level > a.crowd.level ? l : a), route.legs[0]).crowd;
-    const details = route.legs.map((leg, i) => {
-      const wait = i > 0 && route.waits[i - 1] ? '<div class="wait-note">Change at ' + name(leg.from) + ' · ' + esc(route.waits[i - 1].text) + ' wait</div>' : '';
-      return wait + '<div class="leg"><div class="leg-head"><b>' + esc(leg.trainNo) + '</b><strong>' + esc(leg.trainName) + '</strong><span>' + esc(leg.durationText) + '</span></div>' +
-        '<div class="leg-info"><span class="ttype">' + esc(leg.trainType) + '</span>' + classChips(leg) + crowdPill(leg.crowd) + '</div>' +
-        '<p class="crowd-note">' + esc(leg.crowd.note) + '.</p>' + classTable(leg, 'Fare by class, ' + leg.from + ' → ' + leg.to) + coachStrip(leg) + dayChips(leg.days, 'Runs from ' + name(leg.from)) +
-        '<div class="stop"><span class="t">' + clock(leg.dep) + '</span><span class="s">' + name(leg.from) + '<small>' + esc(leg.from) + '</small></span></div>' +
-        '<div class="stop"><span class="t">' + clock(leg.arr) + '</span><span class="s">' + name(leg.to) + '<small>' + esc(leg.to) + '</small></span></div>' + haltList(leg.halts) + liveBox(leg, data.date) + '</div>';
-    }).join("") + '<div class="route-actions"><button type="button" class="live-btn" data-map="' + route.rank + '">Show on map</button>' +
-      '<a class="live-btn" target="_blank" rel="noopener" href="' + whatsappLink(route, data) + '">Share on WhatsApp</a>' +
-      '<button type="button" class="live-btn" data-ics="' + route.rank + '">Add to calendar</button></div><div class="map" hidden></div>' + '<p class="est-note">Classes, coach layout, fares and crowd levels are estimates from the train type and distance, not official IRCTC data. Use "Actual coaches" and "Check seats" for live data.</p>';
-    return '<article class="route' + (route.recommended ? ' featured' : '') + '" style="animation-delay:' + n * 40 + 'ms"><div class="route-main"><div class="route-content">' +
-      '<div class="route-top">' + tags + '<button class="save-route' + (isSaved ? ' saved' : '') + '" data-save="' + route.rank + '" title="Save journey" aria-label="Save journey">' + (isSaved ? '♥' : '♡') + '</button></div>' +
-      '<div class="journey"><div class="end"><div class="time">' + clock(route.depart) + '</div><div class="code">' + esc(first) + '</div><div class="name">' + name(first) + '</div></div>' +
-      '<div class="track-wrap"><div class="dur">' + esc(route.durationText) + '</div><div class="track">' + track + '</div><div class="via">' + via + '</div></div>' +
-      '<div class="end arr"><div class="time">' + clock(route.arrive) + '</div><div class="code">' + esc(last) + '</div><div class="name">' + name(last) + '</div></div></div>' +
-      '<div class="trains">' + trains + '</div></div>' +
-      '<div class="route-side"><b class="fare">₹' + route.fareEstimate + '</b><span>From, cheapest reserved class</span>' + (route.changes ? '<span class="wait-sum">' + esc(route.waitText) + ' waiting</span>' : '') + crowdPill(worst) + '</div></div>' +
-      '<button type="button" class="details-toggle" data-details="' + route.rank + '">View journey details</button><div class="route-details" id="details-' + route.rank + '">' + details + '</div></article>';
-  }).join("");
-  document.querySelectorAll("[data-save]").forEach((b) => b.onclick = () => saveRoute(data.routes.find((r) => r.rank === Number(b.dataset.save))));
-  document.querySelectorAll("[data-details]").forEach((b) => b.onclick = () => { const d = $("details-" + b.dataset.details); d.classList.toggle("open"); b.textContent = d.classList.contains("open") ? "Hide journey details" : "View journey details"; });
+  $("results").innerHTML = data.routes.map((route, n) => routeCard(route, data, n, keys.includes(data.from + '-' + data.to + '-' + data.date + '-' + route.rank))).join("") + crowdBoard(data.routes);
 }
+
+// Card buttons: save, open details, switch a train's tab.
+$("results").addEventListener("click", (e) => {
+  const save = e.target.closest("[data-save]");
+  if (save && lastData) {
+    const on = saveRoute(lastData.routes.find((r) => r.rank === Number(save.dataset.save)));
+    save.classList.toggle("saved", on); save.textContent = on ? "♥" : "♡"; save.setAttribute("aria-pressed", on);
+    toast(on ? "Journey saved" : "Removed from saved"); return;
+  }
+  const toggle = e.target.closest("[data-details]");
+  if (toggle) {
+    const open = $("details-" + toggle.dataset.details).classList.toggle("open");
+    toggle.setAttribute("aria-expanded", open); toggle.classList.toggle("open", open);
+    toggle.querySelector("span").textContent = open ? "Hide details" : "Journey details"; return;
+  }
+  const tab = e.target.closest("[data-tab]");
+  if (tab) {
+    const leg = tab.closest(".leg");
+    leg.querySelectorAll("[data-tab]").forEach((b) => { const on = b === tab; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
+    leg.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("active", p.dataset.panel === tab.dataset.tab));
+  }
+});
 
 // ---- Find a train by number or name ----
 function setMode(mode) {
