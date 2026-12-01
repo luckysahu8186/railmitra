@@ -587,6 +587,7 @@ function goTicket(rank, i) {
   setMapLeg(rank, i);
   syncTrainMarker(rank);
   const shown = tickets[i].querySelector('[data-panel="status"].active .status-box'); if (shown) loadStatus(shown);
+  const cb = tickets[i].querySelector(".conn-box"); if (cb) loadConn(cb);
 }
 // The moving-train marker follows the ticket on show.
 function syncTrainMarker(rank) {
@@ -703,7 +704,7 @@ function legCard(leg, date, pre = "") {
     '<div class="leg-times"><div class="stop"><span class="t">' + clock(leg.dep) + '</span><span class="s">' + name(leg.from) + '<small class="stn-board">' + esc(leg.from) + '</small></span></div>' + haltList(leg.halts) +
     '<div class="stop end-stop"><span class="t">' + clock(leg.arr) + '</span><span class="s">' + name(leg.to) + '<small class="stn-board">' + esc(leg.to) + '</small></span></div></div>' +
     '<div class="leg-tabs" role="tablist">' + tabs.map(([k, label], i) => '<button type="button" role="tab" data-tab="' + k + '" aria-selected="' + (i === 0) + '"' + (i === 0 ? ' class="active"' : '') + '>' + label + '</button>').join("") + '</div>' +
-    '<div class="leg-panel active" data-panel="status">' + statusBox(leg.trainNo) + '</div>' +
+    '<div class="leg-panel active" data-panel="status">' + statusBox(leg.trainNo, leg.from, new Date(Date.parse(date + "T00:00:00+05:30") + mOf(leg.dep) * 60000).toISOString()) + '</div>' +
     '<div class="leg-panel" data-panel="fares">' + (leg.classes.some((c) => c.fare != null) ? '<div class="fare-list">' + fareRows(leg) + '</div>' : '') + '</div>' +
     '<div class="leg-panel" data-panel="coaches">' + coachStrip(leg) + '</div></div>';
 }
@@ -725,7 +726,8 @@ function routeCard(route, data, n, isSaved) {
       '<div class="tk-pass"><div class="tk-end"><b>' + esc(leg.from) + '</b><span>' + name(leg.from) + '</span><i>' + clock(leg.dep) + '</i></div>' +
       '<div class="tk-line" aria-hidden="true"><span class="tk-rail"></span>' + TRAIN_ICON + '<small>' + esc(leg.durationText) + '</small></div>' +
       '<div class="tk-end to"><b>' + esc(leg.to) + '</b><span>' + name(leg.to) + '</span><i>' + clock(leg.arr) + '</i></div></div></div>';
-    return '<section class="ticket" aria-roledescription="slide" aria-label="Train ' + (i + 1) + ' of ' + legCount + '"' + (i ? ' aria-hidden="true" inert' : '') + '>' + legCard(leg, data.date, pre) + '</section>';
+    const conn = i > 0 ? connBox(route, i, data) : '';
+    return '<section class="ticket" aria-roledescription="slide" aria-label="Train ' + (i + 1) + ' of ' + legCount + '"' + (i ? ' aria-hidden="true" inert' : '') + '>' + legCard(leg, data.date, pre + conn) + '</section>';
   }).join("");
   const legend = route.legs.map((leg, i) => '<button type="button" data-leg="' + i + '" class="' + (i ? '' : 'on') + '" style="--c:' + LEG_COLORS[i % LEG_COLORS.length] + '"><i></i><b>' + esc(leg.trainNo) + '</b> ' + esc(leg.from) + ' → ' + esc(leg.to) + '</button>').join("");
   const details = '<div class="journey-split">' +
@@ -991,7 +993,7 @@ async function fillBoard() {
 // Live data from RailRadar when a key is set; otherwise (or if it fails) the
 // position the timetable gives. One card, shown first.
 const TRAIN_PIN = () => L.divIcon({ className: "", iconSize: [40, 40], iconAnchor: [20, 20], html: '<span class="live-train"><i></i>' + TRAIN_ICON + '</span>' });
-const statusBox = (no) => '<div class="status-box" data-train="' + esc(no) + '"><div class="lv-skel"><i></i><i></i><i></i></div></div>';
+const statusBox = (no, from, plannedIso) => '<div class="status-box" data-train="' + esc(no) + '"' + (from ? ' data-from="' + esc(from) + '" data-planned="' + esc(plannedIso) + '"' : '') + '><div class="lv-skel"><i></i><i></i><i></i></div></div>';
 const minsText = (m) => (m >= 60 ? Math.floor(m / 60) + "h " : "") + (m % 60) + "m";
 const istDay = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 const hm = (iso) => (iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }) : "–");
@@ -1112,7 +1114,7 @@ async function renderLive(box) {
   track = lv2Route(r.stops.map((x) => ({ code: x.code, time: hm(x.status === "departed" ? x.actualDeparture : (x.actualArrival || x.actualDeparture)) })), lastIdx, progress, !last);
   if (!next) { sub = "Reached " + esc(last ? last.name : "the destination"); }
   const hereKm = r.current && r.current.kmFromOrigin != null ? r.current.kmFromOrigin : (last && last.km != null ? last.km : null);
-  const rows = [...(last ? [last] : []), ...ahead.slice(0, 6)].map((x) => {
+  let rows = [...(last ? [last] : []), ...ahead.slice(0, 6)].map((x) => {
     const state = x.status === "departed" ? "done" : x === next ? "next" : "up";
     const sch = hm(x.scheduledArrival || x.scheduledDeparture), exp = hm(state === "done" ? x.actualDeparture : (x.actualArrival || x.actualDeparture));
     return '<li class="' + state + '"><span class="lv2-time"><b>' + exp + '</b>' + (sch !== exp ? '<s>' + sch + '</s>' : '') + '</span><i></i>' +
@@ -1127,7 +1129,21 @@ async function renderLive(box) {
   const arrLate = dest && dest.delay;
   const stats = lv2Stats(here, dest && dest.km, r.current && r.current.speedKmh, dest ? hm(dest.actualArrival || dest.scheduledArrival) : null,
     dest ? esc(dest.code) + (arrLate > 0 ? ' · ' + minsText(arrLate) + ' late' : ' · on time') : '');
-  box.innerHTML = '<div class="lv2 ' + tone + '">' + lv2Top("Live", title, sub, eta, dist, stats) + track +
+  // On a ticket, say so when this live run is not the one the traveller will board.
+  let otherRun = "";
+  if (box.dataset.from && box.dataset.planned) {
+    const st = r.stops.find((x) => x.code === box.dataset.from), sch = st && Date.parse(st.scheduledDeparture || st.scheduledArrival);
+    if (!sch || Math.abs(sch - Date.parse(box.dataset.planned)) > 5 * 60000)
+      otherRun = '<div class="lv2-other">Showing the train\'s current run' + (r.startDate ? ' (started ' + istDay(r.startDate) + ')' : '') + '. Your train on <b>' + istDay(box.dataset.planned.slice(0, 10)) + '</b> has not started yet.</div>';
+  }
+  // Put the engine in the station list between the stop it left and the next one.
+  if (rows && last && next) {
+    const toNext = next.km != null && hereKm != null ? Math.round(Math.max(0, next.km - hereKm)) : null;
+    const engine = '<li class="here"><span class="lv2-time"><b>' + hm(new Date().toISOString()) + '</b></span><i>' + TRAIN_ICON + '</i>' +
+      '<span class="lv2-stn"><b>Train is here</b><small>' + (r.current ? 'near ' + esc(r.current.name) + ' · ' : '') + (toNext != null ? toNext + ' km to ' : 'on the way to ') + esc(next.name) + '</small></span><span class="lv2-km"></span><span></span></li>';
+    rows = rows.replace('<li class="next">', engine + '<li class="next">');
+  }
+  box.innerHTML = '<div class="lv2 ' + tone + '">' + otherRun + lv2Top("Live", title, sub, eta, dist, stats) + track +
     (rows ? '<ol class="lv2-route">' + rows + '</ol>' : '') +
     lv2Foot((r.updatedAt ? "Updated " + hm(r.updatedAt) + " IST" : "Live") + " · RailRadar", true) + '</div>';
   focusRoute(box);
@@ -1143,3 +1159,62 @@ $("results").addEventListener("click", async (e) => {
   const box = b.closest(".status-box"); b.classList.add("spin"); b.disabled = true;
   if (!(await renderLive(box))) { b.classList.remove("spin"); b.disabled = false; toast(box.dataset.liveErr || "Live status failed"); }
 });
+
+// ---- Connection check: will the earlier train arrive in time for this one? ----
+// Buffer from the timetable; with live data for the earlier train, its expected
+// arrival at the change station; and backup trains when the connection is at risk.
+const mOf = (c) => { const [h, m] = c.time.split(":").map(Number); return c.dayOffset * 1440 + h * 60 + m; };
+const clockOf = (abs) => { const d = Math.floor(abs / 1440), m = abs - d * 1440; return { time: String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"), dayOffset: d }; };
+function connBox(route, i, data) {
+  const prev = route.legs[i - 1], leg = route.legs[i], buffer = mOf(leg.dep) - mOf(prev.arr);
+  return '<div class="conn-box" data-rank="' + route.rank + '" data-i="' + i + '" data-date="' + data.date + '" data-to="' + esc(data.to) + '">' +
+    '<div class="conn-row"><span class="conn-state wait"><i></i>Connection check</span><b>' + minsText(buffer) + ' to change</b></div>' +
+    '<p class="conn-text">' + esc(prev.trainNo) + ' reaches ' + name(leg.from) + ' at ' + clock(prev.arr) + ', ' + esc(leg.trainNo) + ' leaves at ' + clock(leg.dep) +
+    '. If ' + esc(prev.trainNo) + ' runs more than <b>' + minsText(Math.max(0, buffer - 10)) + '</b> late, this connection is at risk.</p>' +
+    '<div class="conn-actions"><button type="button" class="conn-btn" data-backup>Backup trains if I miss it</button></div><div class="conn-out"></div></div>';
+}
+async function loadConn(box) {
+  if (box.dataset.loaded) return; box.dataset.loaded = "1";
+  if (!liveCfg.status || !lastData) return;
+  const route = lastData.routes.find((r) => r.rank === Number(box.dataset.rank)), i = Number(box.dataset.i);
+  const prev = route.legs[i - 1], leg = route.legs[i];
+  // Live data only applies if the earlier train's current run is the one in this journey.
+  let r; try { const res = await fetch("/api/live/" + encodeURIComponent(prev.trainNo)); if (!res.ok) return; r = await res.json(); } catch { return; }
+  if (!r.stops.some((x) => x.status === "departed")) return; // run not started yet: nothing live to say
+  const stop = r.stops.find((x) => x.code === leg.from); if (!stop || !stop.scheduledArrival) return;
+  const sched = new Date(stop.scheduledArrival), planned = new Date(Date.parse(box.dataset.date + "T00:00:00+05:30") + mOf(prev.arr) * 60000);
+  if (Math.abs(sched - planned) > 5 * 60000) return; // a different run of this train
+  const expected = stop.actualArrival ? new Date(stop.actualArrival) : sched;
+  const expAbs = mOf(prev.arr) + Math.round((expected - sched) / 60000);
+  const spare = mOf(leg.dep) - expAbs, late = Math.round((expected - sched) / 60000);
+  const state = spare >= 20 ? "ok" : spare >= 5 ? "tight" : "miss";
+  const label = { ok: "Connection safe", tight: "Connection tight", miss: "Connection likely missed" }[state];
+  box.className = "conn-box " + state;
+  box.querySelector(".conn-row").innerHTML = '<span class="conn-state ' + state + '"><i></i>' + label + '</span><b>' + (spare >= 0 ? minsText(spare) + ' spare' : minsText(-spare) + ' short') + '</b>';
+  box.querySelector(".conn-text").innerHTML = '<span class="conn-live">LIVE</span> ' + esc(prev.trainNo) + ' is ' + (late > 0 ? '<b>' + minsText(late) + ' late</b>' : '<b>on time</b>') +
+    ' and should reach ' + name(leg.from) + ' at <b>' + clock(clockOf(expAbs)) + '</b>. ' + esc(leg.trainNo) + ' leaves at ' + clock(leg.dep) + '.';
+  box.dataset.after = expAbs;
+  if (state !== "ok") loadBackup(box);
+  const tk = box.closest(".tk-box"); if (tk) fitTicketHeight(Number(tk.dataset.rank));
+}
+async function loadBackup(box) {
+  const out = box.querySelector(".conn-out"), btn = box.querySelector("[data-backup]");
+  const route = lastData.routes.find((r) => r.rank === Number(box.dataset.rank)), i = Number(box.dataset.i);
+  const prev = route.legs[i - 1], leg = route.legs[i];
+  // Backups leave after the earlier train arrives (live estimate if known) plus 20 min, excluding the planned train.
+  const after = (box.dataset.after ? Number(box.dataset.after) : mOf(prev.arr)) + 20;
+  if (btn) btn.remove();
+  out.innerHTML = '<span class="live-hint">Finding backup trains from ' + name(leg.from) + '…</span>';
+  try {
+    const res = await fetch("/api/backup?" + new URLSearchParams({ from: leg.from, to: box.dataset.to, date: box.dataset.date, after })); const r = await res.json();
+    if (!res.ok) throw new Error(r.error);
+    const list = r.routes.filter((x) => !(x.legs[0].trainNo === leg.trainNo && x.depart.time === leg.dep.time && x.depart.dayOffset === leg.dep.dayOffset)).slice(0, 3);
+    out.innerHTML = list.length
+      ? '<p class="conn-sub">Backup plan from ' + name(leg.from) + ' to ' + name(box.dataset.to) + '</p><ul class="conn-list">' + list.map((x) => '<li><div class="cb-when"><b>' + clock(x.depart) + '</b><span>→ ' + clock(x.arrive) + '</span></div>' +
+          '<div class="cb-trains">' + x.legs.map((l) => '<span><b>' + esc(l.trainNo) + '</b> ' + esc(l.trainName) + '</span>').join('<i>→</i>') + '<small>' + esc(x.durationText) + ' · ' + (x.changes ? x.changes + ' change' + (x.changes > 1 ? 's' : '') : 'direct') + ' · wait ' + minsText(x.waitFromArrival + 20) + '</small></div>' +
+          '<div class="cb-fare">₹' + x.fareEstimate + '</div></li>').join("") + '</ul>'
+      : '<p class="conn-sub">No backup train from ' + name(leg.from) + ' in the next day. Check the station enquiry or a bus.</p>';
+  } catch (err) { out.innerHTML = '<span class="live-err">' + esc(err.message || "Could not find backups") + '</span>'; }
+  const tk = box.closest(".tk-box"); if (tk) fitTicketHeight(Number(tk.dataset.rank));
+}
+$("results").addEventListener("click", (e) => { const b = e.target.closest("[data-backup]"); if (b) loadBackup(b.closest(".conn-box")); });

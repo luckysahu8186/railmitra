@@ -146,6 +146,32 @@ app.get("/api/coaches/:train", async (req, res) => {
   }
 });
 
+// Backup trains after a missed connection: journeys from `from` to `to` that
+// leave at or after `after` (minutes from midnight of `date`, may pass 1440).
+// GET /api/backup?from=ADL&to=MSB&date=2026-12-02&after=760
+app.get("/api/backup", (req, res) => {
+  try {
+    const { from, to, date } = req.query, after = Number(req.query.after);
+    if (!Number.isFinite(after) || after < 0) throw new Error("Invalid time");
+    const day = Math.floor(after / 1440), found = [];
+    for (const d of [day, day + 1]) {
+      const dt = new Date(date + "T00:00:00Z"); dt.setUTCDate(dt.getUTCDate() + d);
+      const routes = planRoutes(timetable, { from, to, date: dt.toISOString().slice(0, 10) }, { sortBy: "arrival", maxChanges: 2 });
+      for (const r of routes) {
+        const dep = r.departAbs + d * 1440, arr = r.arriveAbs + d * 1440;
+        if (dep >= after) found.push({ ...r, departAbs: dep, arriveAbs: arr, depart: fmtClock(dep), arrive: fmtClock(arr), waitFromArrival: dep - after });
+      }
+    }
+    const seen = new Set();
+    const best = found.sort((a, b) => a.arriveAbs - b.arriveAbs || a.departAbs - b.departAbs)
+      .filter((r) => { const k = r.legs.map((l) => l.trainNo).join("-") + r.departAbs; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4);
+    res.json({ from, to, date, after, routes: best.map((r) => ({ depart: r.depart, arrive: r.arrive, durationText: r.durationText, changes: r.changes, fareEstimate: r.fareEstimate, waitFromArrival: r.waitFromArrival,
+      legs: r.legs.map((l) => ({ trainNo: l.trainNo, trainName: l.trainName, from: l.from, to: l.to, dep: l.dep, arr: l.arr })) })) });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // Where the train should be now, from the timetable: GET /api/position/12951
 app.get("/api/position/:no", (req, res) => {
   const t = trainByNo.get(req.params.no);

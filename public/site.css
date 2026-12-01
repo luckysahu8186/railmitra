@@ -797,3 +797,41 @@ body.dark .sb-seg:focus-within { background: rgba(242, 107, 29, .08); }
 
 /* Ticket header: a simple dashed route line */
 .tk-rail { height: 2px; margin-top: -1px; border: 0; opacity: 1; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, transparent) 0 6px, transparent 6px 11px); }
+
+/* Connection check on tickets after a change */
+.conn-box { --cc: #64748b; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--cc) 30%, var(--line)); background: color-mix(in srgb, var(--cc) 6%, var(--surface)); }
+.conn-box.ok { --cc: #16a34a; } .conn-box.tight { --cc: #d97706; } .conn-box.miss { --cc: #dc2626; }
+.conn-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.conn-row b { color: var(--cc); font-family: var(--mono); font-size: 14px; }
+.conn-state { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-size: 13px; font-weight: 800; }
+.conn-state i { width: 9px; height: 9px; border-radius: 50%; background: var(--cc); }
+.conn-box.miss .conn-state i, .conn-box.tight .conn-state i { animation: lv2-pulse 1.4s infinite; box-shadow: 0 0 0 0 color-mix(in srgb, var(--cc) 60%, transparent); }
+.conn-text { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+.conn-text b { color: var(--ink); }
+.conn-live { padding: 1px 6px; border-radius: 4px; background: #12161f; color: #6ee7a0; font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .1em; }
+.conn-actions { margin-top: 10px; }
+.conn-btn { height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; transition: border-color .2s, color .2s; }
+.conn-btn:hover { border-color: var(--accent); color: var(--accent); }
+.conn-out:not(:empty) { margin-top: 10px; }
+.conn-sub { margin: 0 0 6px; color: var(--ink); font-size: 12px; font-weight: 800; }
+.conn-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.conn-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.cb-when { display: flex; flex-direction: column; font-family: var(--mono); line-height: 1.2; }
+.cb-when b { font-size: 15px; } .cb-when span { color: var(--muted); font-size: 11px; }
+.cb-trains { min-width: 0; font-size: 12px; }
+.cb-trains span { white-space: nowrap; } .cb-trains span b { font-family: var(--mono); color: var(--brand); }
+.cb-trains i { margin: 0 5px; color: var(--muted); font-style: normal; }
+.cb-trains small { display: block; color: var(--muted); font-size: 11px; }
+.cb-fare { font-weight: 800; font-size: 14px; }
+.lv2-other { padding: 9px 16px; background: #fff7e6; border-bottom: 1px solid #fde3b0; color: #92400e; font-size: 12px; line-height: 1.5; }
+body.dark .lv2-other { background: rgba(217, 119, 6, .12); border-bottom-color: rgba(217, 119, 6, .3); color: #fcd34d; }
+/* Engine in the station list where the train is now */
+.lv2-route li.here { padding: 4px 0; }
+.lv2-route li.here:before { background: linear-gradient(180deg, var(--lc) 50%, color-mix(in srgb, var(--muted) 22%, transparent) 50%); }
+.lv2-route li.here > i { width: 30px; height: 30px; margin-left: -4px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--lc); color: #fff; box-shadow: 0 0 0 5px color-mix(in srgb, var(--lc) 20%, transparent), 0 4px 10px rgba(0, 0, 0, .25); animation: engine-bob 2s ease-in-out infinite; }
+.lv2-route li.here > i svg { width: 17px; height: 17px; padding: 0; background: none; box-shadow: none; color: #fff; animation: none; }
+@keyframes engine-bob { 50% { transform: translateY(3px); } }
+.lv2-route li.here .lv2-time b { color: var(--lc); font-size: 12px; }
+.lv2-route li.here .lv2-stn b { color: var(--lc); font-size: 13px; }
+.lv2-route li.here .lv2-stn small { color: var(--ink); opacity: .75; }
+@media (prefers-reduced-motion: reduce) { .lv2-route li.here > i { animation: none; } }
