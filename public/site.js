@@ -4,7 +4,7 @@
   const body = document.body;
   let theme = null;
   try { theme = localStorage.getItem("railmitra-theme"); } catch { /* storage blocked */ }
-  if (theme === "dark" || (!theme && matchMedia("(prefers-color-scheme: dark)").matches)) body.classList.add("dark");
+  if (theme === "dark") body.classList.add("dark"); // light unless the visitor chose dark
 
   const themeBtn = document.getElementById("themeBtn");
   if (themeBtn) themeBtn.addEventListener("click", () => {

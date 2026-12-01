@@ -834,3 +834,33 @@ $("results").addEventListener("touchend", (e) => {
   if (Math.abs(dx) > 50) goTicket(Number(box.dataset.rank), currentTicket(Number(box.dataset.rank)) + (dx < 0 ? 1 : -1));
 }, { passive: true });
 window.addEventListener("resize", () => document.querySelectorAll(".route-details.open .tk-box").forEach((b) => fitTicketHeight(Number(b.dataset.rank))));
+
+// ---- Home page: real numbers for popular routes and the departures board ----
+const fmtMins = (m) => Math.floor(m / 60) + "h " + String(m % 60).padStart(2, "0") + "m";
+async function fillRouteTiles() {
+  const date = isoDate(new Date(Date.now() + 864e5));
+  await Promise.all([...document.querySelectorAll(".tile[data-route]")].map(async (tile) => {
+    const [from, to] = tile.dataset.route.split("-"), facts = tile.querySelector(".tile-facts");
+    try {
+      const r = await (await fetch("/api/search?" + new URLSearchParams({ from, to, date, maxChanges: 0, sortBy: "duration" }))).json();
+      if (!r.count) { facts.innerHTML = '<span>Connections only</span>'; return; }
+      const fastest = r.routes[0].durationText, fare = Math.min(...r.routes.map((x) => x.fareEstimate));
+      facts.innerHTML = '<span><b>' + r.count + '</b> direct</span><span>fastest <b>' + esc(fastest) + '</b></span><span>from <b>₹' + fare + '</b></span>';
+    } catch { facts.innerHTML = ""; }
+  }));
+}
+const BOARD_TRAINS = ["22436", "12952", "12002", "12213", "22691", "12004"];
+async function fillBoard() {
+  const rows = await Promise.all(BOARD_TRAINS.map((no) => fetch("/api/train/" + no).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+  $("boardRows").innerHTML = rows.filter(Boolean).map((t) => {
+    const a = t.stops[0], b = t.stops[t.stops.length - 1];
+    return '<a class="board-row" role="row" href="./?train=' + esc(t.no) + '"><span role="cell" class="b-no">' + esc(t.no) + '</span><span role="cell" class="b-name">' + esc(t.name) + '<small>' + esc(t.trainType) + '</small></span>' +
+      '<span role="cell" class="b-stn">' + esc(a.name) + '</span><span role="cell" class="b-stn">' + esc(b.name) + '</span><span role="cell" class="b-time">' + esc(a.dep.time) + '</span><span role="cell" class="b-dur">' + fmtMins(t.durationMin) + '</span></a>';
+  }).join("");
+}
+// Load once the sections are near the screen.
+(function () {
+  const run = { popularTitle: fillRouteTiles, boardTitle: fillBoard };
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); run[e.target.id](); } }), { rootMargin: "300px" });
+  Object.keys(run).forEach((id) => $(id) && io.observe($(id)));
+})();

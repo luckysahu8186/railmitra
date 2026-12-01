@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
   <link rel="icon" href="img/favicon.png" type="image/png"><link rel="apple-touch-icon" href="img/logo.jpg">
-  <link rel="stylesheet" href="style.css?v=8">
-  <link rel="stylesheet" href="site.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="site.css?v=9">
 </head>
 <body class="home">
   <header class="site-nav on-photo">
@@ -104,81 +104,57 @@
 
     <div class="home-extras">
       <section class="block" aria-labelledby="popularTitle">
-        <div class="block-head"><p class="section-kicker">Popular journeys</p><h2 id="popularTitle">Start with a favourite route</h2></div>
+        <div class="sec-head"><h2 id="popularTitle">Popular journeys</h2><p>Direct trains tomorrow, from the timetable.</p></div>
         <div class="route-tiles">
-          <a class="tile" href="./?from=NDLS&amp;to=MMCT"><img src="img/card-rajdhani.jpg" alt="Rajdhani Express hauled by a WAP-7 locomotive" loading="lazy"><span class="tile-text"><b>New Delhi → Mumbai Central</b><small>Overnight Rajdhani corridor</small></span></a>
-          <a class="tile" href="./?from=MS&amp;to=RMM"><img src="img/card-pamban.jpg" alt="Train crossing the Pamban sea bridge" loading="lazy"><span class="tile-text"><b>Chennai Egmore → Rameswaram</b><small>Across the Pamban sea bridge</small></span></a>
-          <a class="tile" href="./?from=SBC&amp;to=MYS"><img src="img/card-vandebharat.jpg" alt="Orange Vande Bharat Express at a platform" loading="lazy"><span class="tile-text"><b>KSR Bengaluru → Mysuru</b><small>Short hop, many trains a day</small></span></a>
-          <a class="tile" href="./?from=HWH&amp;to=NDLS"><img src="img/card-shatabdi.jpg" alt="Blue Shatabdi Express coaches at a station" loading="lazy"><span class="tile-text"><b>Howrah → New Delhi</b><small>East to north, day and night</small></span></a>
+          <a class="tile" href="./?from=NDLS&amp;to=MMCT" data-route="NDLS-MMCT"><img src="img/card-rajdhani.jpg" alt="Rajdhani Express hauled by a WAP-7 locomotive" loading="lazy"><span class="tile-text"><b>New Delhi → Mumbai Central</b><span class="tile-facts" aria-live="polite"><span>Loading trains…</span></span></span></a>
+          <a class="tile" href="./?from=MS&amp;to=RMM" data-route="MS-RMM"><img src="img/card-pamban.jpg" alt="Train crossing the Pamban sea bridge" loading="lazy"><span class="tile-text"><b>Chennai Egmore → Rameswaram</b><span class="tile-facts" aria-live="polite"><span>Loading trains…</span></span></span></a>
+          <a class="tile" href="./?from=SBC&amp;to=MYS" data-route="SBC-MYS"><img src="img/card-vandebharat.jpg" alt="Orange Vande Bharat Express at a platform" loading="lazy"><span class="tile-text"><b>KSR Bengaluru → Mysuru</b><span class="tile-facts" aria-live="polite"><span>Loading trains…</span></span></span></a>
+          <a class="tile" href="./?from=HWH&amp;to=NDLS" data-route="HWH-NDLS"><img src="img/card-shatabdi.jpg" alt="Blue Shatabdi Express coaches at a station" loading="lazy"><span class="tile-text"><b>Howrah → New Delhi</b><span class="tile-facts" aria-live="polite"><span>Loading trains…</span></span></span></a>
         </div>
       </section>
 
-      <section class="block" aria-labelledby="whyTitle">
-        <div class="block-head"><p class="section-kicker">Why RailMitra</p><h2 id="whyTitle">Everything you check before booking, in one place</h2></div>
-        <div class="why">
-          <div><span class="why-icon" aria-hidden="true">⇄</span><h3>Smart connections</h3><p>No direct train? We find routes with up to two changes and safe waiting times.</p></div>
-          <div><span class="why-icon" aria-hidden="true">₹</span><h3>Fare for every class</h3><p>Sleeper to First AC, side by side, with how crowded each class usually is.</p></div>
-          <div><span class="why-icon" aria-hidden="true">🍽</span><h3>Coaches and pantry</h3><p>See the usual coach order from the engine and whether there is a pantry car.</p></div>
+      <section class="block" aria-labelledby="boardTitle">
+        <div class="sec-head"><h2 id="boardTitle">Departures to know</h2><a class="text-link" href="./?mode=train">Look up any train <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+        <div class="board" role="table" aria-label="Well-known trains">
+          <div class="board-row board-th" role="row"><span role="columnheader">Train</span><span role="columnheader">Name</span><span role="columnheader">From</span><span role="columnheader">To</span><span role="columnheader">Departs</span><span role="columnheader">Journey</span></div>
+          <div id="boardRows"></div>
         </div>
-      </section>
-
-      <section class="block" aria-labelledby="howTitle">
-        <div class="block-head"><p class="section-kicker">How it works</p><h2 id="howTitle">Three steps to a better trip</h2></div>
-        <ol class="steps">
-          <li><span class="step-n">01</span><h3>Search</h3><p>Enter any two stations and a date. Codes, names and small spelling mistakes all work.</p></li>
-          <li><span class="step-n">02</span><h3>Compare</h3><p>Sort by time, fare, waiting or crowd, then open a journey for fares, coaches and every stop.</p></li>
-          <li><span class="step-n">03</span><h3>Book on IRCTC</h3><p>Check live seats if you like, then book the train you picked on IRCTC.</p></li>
-        </ol>
-      </section>
-
-      <section class="block" aria-labelledby="trainsTitle">
-        <div class="block-head row"><div><p class="section-kicker">Popular trains</p><h2 id="trainsTitle">Famous trains, full timetables</h2></div><a class="text-link" href="./?mode=train">Find any train <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
-        <div class="train-list">
-          <a class="train-item" href="./?train=22436"><span class="ti-type t-vb">Vande Bharat</span><b>New Delhi → Varanasi</b><small>22436 · 8h 00m · chair car and executive class</small><span class="ti-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
-          <a class="train-item" href="./?train=12952"><span class="ti-type t-raj">Rajdhani</span><b>New Delhi → Mumbai Central</b><small>12952 · 15h 40m · AC sleeper, meals included</small><span class="ti-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
-          <a class="train-item" href="./?train=12002"><span class="ti-type t-sht">Shatabdi</span><b>New Delhi → Rani Kamalapati</b><small>12002 · 8h 40m · day train, chair car</small><span class="ti-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
-          <a class="train-item" href="./?train=12213"><span class="ti-type t-dur">Duronto</span><b>Yesvantpur → Delhi Sarai Rohilla</b><small>12213 · 32h 10m · few stops, pantry car</small><span class="ti-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
-        </div>
-      </section>
-
-      <section class="stats-band" aria-label="RailMitra in numbers">
-        <div><b>8,550</b><span>stations</span></div>
-        <div><b>9,797</b><span>trains</span></div>
-        <div><b>9</b><span>coach classes</span></div>
-        <div><b>≤ 2</b><span>changes per journey</span></div>
       </section>
 
       <section class="block" aria-labelledby="classTitle">
-        <div class="block-head"><p class="section-kicker">Class guide</p><h2 id="classTitle">Which class is right for you?</h2></div>
-        <div class="class-grid">
-          <div class="class-card"><span class="cc-code c-1A">1A</span><h3>First AC</h3><p>Lockable cabins with bedding. The most private and the most expensive.</p></div>
-          <div class="class-card"><span class="cc-code c-2A">2A</span><h3>AC 2-tier</h3><p>Two berths a side with curtains. Calm coaches for long nights.</p></div>
-          <div class="class-card"><span class="cc-code c-3A">3A</span><h3>AC 3-tier</h3><p>Three berths a side. The most popular way to travel AC overnight.</p></div>
-          <div class="class-card"><span class="cc-code c-SL">SL</span><h3>Sleeper</h3><p>Non-AC berths with open windows. Good value, often busy.</p></div>
-          <div class="class-card"><span class="cc-code c-CC">CC</span><h3>AC Chair Car</h3><p>Reclining seats for day trips on Shatabdi and Vande Bharat.</p></div>
-          <div class="class-card"><span class="cc-code c-GN">GN</span><h3>General</h3><p>Unreserved. Buy at the counter or on UTS; a seat is not guaranteed.</p></div>
+        <div class="sec-head"><h2 id="classTitle">Classes compared</h2><p>Estimated fare for 500 km on a Mail/Express train.</p></div>
+        <div class="class-table-wrap">
+          <table class="class-table">
+            <thead><tr><th>Class</th><th>What you get</th><th>AC</th><th class="num">500 km</th><th>Usually</th></tr></thead>
+            <tbody>
+              <tr><td><span class="cc c-1A">1A</span> First AC</td><td>Lockable 2 or 4-berth cabin, bedding</td><td>Yes</td><td class="num">₹1,835</td><td><span class="dot low"></span>Quiet</td></tr>
+              <tr><td><span class="cc c-2A">2A</span> AC 2-tier</td><td>Two berths a side, curtains, bedding</td><td>Yes</td><td class="num">₹1,100</td><td><span class="dot low"></span>Quiet</td></tr>
+              <tr><td><span class="cc c-3A">3A</span> AC 3-tier</td><td>Three berths a side, bedding</td><td>Yes</td><td class="num">₹765</td><td><span class="dot mid"></span>Busy</td></tr>
+              <tr><td><span class="cc c-CC">CC</span> AC Chair Car</td><td>Reclining seats, day trains</td><td>Yes</td><td class="num">₹745</td><td><span class="dot mid"></span>Busy</td></tr>
+              <tr><td><span class="cc c-SL">SL</span> Sleeper</td><td>Three berths a side, open windows</td><td>No</td><td class="num">₹295</td><td><span class="dot high"></span>Crowded</td></tr>
+              <tr><td><span class="cc c-GN">GN</span> General</td><td>Unreserved benches, no booking</td><td>No</td><td class="num">₹145</td><td><span class="dot vhigh"></span>Packed</td></tr>
+            </tbody>
+          </table>
         </div>
+        <p class="fine">Rajdhani, Shatabdi, Duronto and Vande Bharat cost more and include meals. CC fare is for a Shatabdi.</p>
       </section>
 
-      <section class="block" aria-labelledby="tipsTitle">
-        <div class="block-head"><p class="section-kicker">Before you board</p><h2 id="tipsTitle">Travel tips</h2></div>
-        <div class="tips">
-          <div class="tip"><span class="tip-icon" aria-hidden="true">📅</span><div><h3>Book early</h3><p>Reserved tickets open 60 days before the journey day. Popular trains fill fast.</p></div></div>
-          <div class="tip"><span class="tip-icon" aria-hidden="true">⚡</span><div><h3>Tatkal for last minute</h3><p>Opens one day before travel: 10 AM for AC classes, 11 AM for non-AC.</p></div></div>
-          <div class="tip"><span class="tip-icon" aria-hidden="true">🪪</span><div><h3>Carry your ID</h3><p>Keep the original photo ID you booked with; the ticket checker may ask for it.</p></div></div>
-          <div class="tip"><span class="tip-icon" aria-hidden="true">🛰</span><div><h3>Check before you leave</h3><p>Trains can run late or change platform. Check NTES or the station display first.</p></div></div>
-        </div>
+      <section class="block tips-block" aria-labelledby="tipsTitle">
+        <h2 id="tipsTitle">Before you book</h2>
+        <dl class="tips-list">
+          <div><dt>Book 60 days ahead</dt><dd>Reservations open 60 days before the day of travel, and popular trains sell out in hours.</dd></div>
+          <div><dt>Tatkal opens the day before</dt><dd>10:00 for AC classes, 11:00 for Sleeper. Fares are higher and refunds are limited.</dd></div>
+          <div><dt>Carry the ID you booked with</dt><dd>The ticket checker can ask for it. A photo on your phone may not be accepted.</dd></div>
+          <div><dt>Check the running status</dt><dd>Platforms and timings change. Look at NTES or the station display before you leave home.</dd></div>
+        </dl>
       </section>
     </div>
   </main>
 
   <section class="cta" aria-labelledby="ctaTitle">
-    <img class="cta-bg" src="img/hero-video-poster.jpg" alt="" loading="lazy">
-    <div class="cta-body">
-      <p class="section-kicker">Ready when you are</p>
-      <h2 id="ctaTitle">Your next train is one search away</h2>
-      <p>Direct trains and smart connections across 8,550 stations, with the fare for every class.</p>
-      <div class="cta-actions"><a class="btn-primary" href="#" data-plan>Plan a journey <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn-ghost" href="faq.html">Read the FAQ</a></div>
+    <div class="cta-inner">
+      <h2 id="ctaTitle">Know your stations? Find your train.</h2>
+      <a class="btn-primary" href="#" data-plan>Search trains <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
     </div>
   </section>
 
@@ -211,7 +187,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status" hidden></div>
-  <script src="site.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="site.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
