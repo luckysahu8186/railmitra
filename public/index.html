@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
   <link rel="icon" href="img/favicon.png" type="image/png"><link rel="apple-touch-icon" href="img/logo.jpg">
-  <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="site.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="site.css?v=12">
 </head>
 <body class="home">
   <header class="site-nav on-photo">
@@ -141,13 +141,19 @@
       </section>
 
       <section class="block tips-block" aria-labelledby="tipsTitle">
-        <h2 id="tipsTitle">Before you book</h2>
-        <dl class="tips-list">
-          <div><dt>Book 60 days ahead</dt><dd>Reservations open 60 days before the day of travel, and popular trains sell out in hours.</dd></div>
-          <div><dt>Tatkal opens the day before</dt><dd>10:00 for AC classes, 11:00 for Sleeper. Fares are higher and refunds are limited.</dd></div>
-          <div><dt>Carry the ID you booked with</dt><dd>The ticket checker can ask for it. A photo on your phone may not be accepted.</dd></div>
-          <div><dt>Check the running status</dt><dd>Platforms and timings change. Look at NTES or the station display before you leave home.</dd></div>
-        </dl>
+        <figure class="tips-photo">
+          <img src="img/tips-counters.jpg" alt="Ticket counters at Mysuru Junction station, with current and advance reservation signs" loading="lazy">
+          <figcaption><span class="stn-board">MYS</span> Reservation counters, Mysuru Jn</figcaption>
+        </figure>
+        <div class="tips-body">
+          <h2 id="tipsTitle">Before you book</h2>
+          <dl class="tips-list">
+            <div><dt><span class="tip-n">60</span>Book 60 days ahead</dt><dd>Reservations open 60 days before the day of travel, and popular trains sell out in hours.</dd></div>
+            <div><dt><span class="tip-n">10:00</span>Tatkal opens the day before</dt><dd>10:00 for AC classes, 11:00 for Sleeper. Fares are higher and refunds are limited.</dd></div>
+            <div><dt><span class="tip-n">ID</span>Carry the ID you booked with</dt><dd>The ticket checker can ask for it. A photo on your phone may not be accepted.</dd></div>
+            <div><dt><span class="tip-n">PF</span>Check the running status</dt><dd>Platforms and timings change. Look at NTES or the station display before you leave home.</dd></div>
+          </dl>
+        </div>
       </section>
     </div>
   </main>
@@ -188,7 +194,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status" hidden></div>
-  <script src="site.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="site.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
