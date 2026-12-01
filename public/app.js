@@ -390,8 +390,12 @@ const LEG_COLORS = ["#4f46e5", "#f26b1d", "#0d9488", "#db2777"];
 // Quiet grey basemap (Esri, no key needed) that follows the light/dark theme,
 // with place names on a separate layer so the train lines stay readable.
 const addTiles = (map) => {
-  const dark = document.body.classList.contains("dark"), base = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_" + (dark ? "Dark" : "Light") + "_Gray_";
-  L.tileLayer(base + "Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors" }).addTo(map);
+  const attribution = "Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors";
+  if (!document.body.classList.contains("dark")) { // colourful street map
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 17, attribution }).addTo(map); return;
+  }
+  const base = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_";
+  L.tileLayer(base + "Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution }).addTo(map);
   L.tileLayer(base + "Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, pane: "overlayPane", opacity: .9 }).addTo(map);
 };
 const pinIcon = (label, color, ring) => L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13],
@@ -429,7 +433,7 @@ async function drawJourneyMap(rank) {
   try { await loadLeaflet(); } catch (err) { el.innerHTML = '<span class="live-err">' + esc(err.message) + '</span>'; journeyMaps.delete(rank); return; }
   el.innerHTML = "";
   const map = L.map(el, { scrollWheelZoom: false, zoomControl: false, attributionControl: true });
-  L.control.zoom({ position: "bottomright" }).addTo(map);
+  L.control.zoom({ position: "topleft" }).addTo(map);
   addTiles(map);
   const coordsOf = (c) => lastData.coords[c];
   const legs = route.legs.map((leg, i) => {
@@ -513,6 +517,10 @@ function downloadIcs(route, data) {
   a.download = "railmitra-" + data.from + "-" + data.to + "-" + data.date + ".ics"; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+const WA_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2.5a9.4 9.4 0 0 0-8.1 14.2L2.6 21.5l4.9-1.3A9.4 9.4 0 1 0 12 2.5Zm0 1.7a7.7 7.7 0 1 1-3.9 14.3l-.3-.2-2.9.8.8-2.8-.2-.3A7.7 7.7 0 0 1 12 4.2Zm-3.2 3.6c-.2 0-.5 0-.7.3-.3.3-1 .9-1 2.3s1 2.7 1.2 2.9c.1.2 2 3.1 4.9 4.3 2.4 1 2.9.8 3.4.7.5 0 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4l-.6-.4-1.9-.9c-.3-.1-.4-.1-.6.1l-.9 1.1c-.2.2-.3.2-.6.1a6.3 6.3 0 0 1-3.1-2.7c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.5l-.9-2c-.2-.5-.4-.5-.6-.5h-.5Z"/></svg>';
+// Share and WhatsApp icon buttons for a journey (card and map).
+const journeyIcons = (route) => '<button type="button" class="ic-btn ic-wa" data-wa-route="' + route.rank + '" title="Send on WhatsApp" aria-label="Send this journey on WhatsApp">' + WA_ICON + '</button>' +
+  '<button type="button" class="ic-btn ic-share" data-share-route="' + route.rank + '" title="Share journey" aria-label="Share this journey">' + SHARE_ICON + '</button>';
 const SHARE_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>';
 function whatsappLink(route, data) {
   const lines = ["RailMitra journey: " + stations[data.from] + " → " + stations[data.to] + " (" + shortDate(data.date) + ")"];
@@ -549,6 +557,8 @@ $("flex").addEventListener("click", (e) => {
 $("results").addEventListener("click", (e) => {
   const ics = e.target.closest("[data-ics]"), shareR = e.target.closest("[data-share-route]");
   if (shareR && lastData) shareJourney(lastData.routes.find((r) => r.rank === Number(shareR.dataset.shareRoute)));
+  const wa = e.target.closest("[data-wa-route]");
+  if (wa && lastData) { const route = lastData.routes.find((r) => r.rank === Number(wa.dataset.waRoute)); window.open("https://wa.me/?text=" + encodeURIComponent(journeyText(route) + "\n" + searchUrl({ j: route.rank })), "_blank", "noopener"); }
   const box = e.target.closest(".tk-box, .map-pane");
   if (box) {
     const rank = Number((box.closest(".journey-split").querySelector(".tk-box")).dataset.rank);
@@ -608,16 +618,15 @@ function routeCard(route, data, n, isSaved) {
   const legend = route.legs.map((leg, i) => '<button type="button" data-leg="' + i + '" class="' + (i ? '' : 'on') + '" style="--c:' + LEG_COLORS[i % LEG_COLORS.length] + '"><i></i><b>' + esc(leg.trainNo) + '</b> ' + esc(leg.from) + ' → ' + esc(leg.to) + '</button>').join("");
   const details = '<div class="journey-split">' +
     '<div class="tk-box" id="tickets-' + r + '" data-index="0" data-rank="' + r + '" aria-roledescription="carousel" aria-label="Trains in this journey">' +
-      '<div class="tk-nav"><button type="button" class="tk-arrow" data-tk="-1" aria-label="Previous train" disabled>‹</button>' +
+      '<div class="tk-viewport"><div class="tk-track">' + tickets + '</div></div>' +
+      '<div class="tk-nav"><button type="button" class="tk-arrow" data-tk="-1" aria-label="Previous train" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>' +
       '<div class="tk-mid"><span class="tk-count">Train <b>1</b> of ' + legCount + '</span><span class="tk-dots">' + route.legs.map((_, i) => '<button type="button" class="tk-dot' + (i ? '' : ' on') + '" data-go="' + i + '" aria-label="Train ' + (i + 1) + '" style="--c:' + LEG_COLORS[i % LEG_COLORS.length] + '"></button>').join("") + '</span></div>' +
-      '<button type="button" class="tk-arrow" data-tk="1" aria-label="Next train"' + (legCount === 1 ? ' disabled' : '') + '>›</button></div>' +
-      '<div class="tk-viewport"><div class="tk-track">' + tickets + '</div></div></div>' +
-    '<div class="map-pane"><div class="jmap" id="map-' + r + '"><span class="live-hint">Loading map…</span></div><div class="map-legend" id="legend-' + r + '">' + legend + '</div></div></div>' +
-    '<div class="route-actions">' +
-    '<button type="button" class="live-btn" data-share-route="' + route.rank + '">' + SHARE_ICON + 'Share journey</button>' +
-    '<button type="button" class="live-btn" data-ics="' + route.rank + '">' + CAL_ICON + 'Add to calendar</button></div>';
+      '<button type="button" class="tk-arrow" data-tk="1" aria-label="Next train"' + (legCount === 1 ? ' disabled' : '') + '><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></div>' +
+    '<div class="map-pane"><div class="jmap" id="map-' + r + '"><span class="live-hint">Loading map…</span></div>' +
+      '<div class="map-tools">' + journeyIcons(route) + '<button type="button" class="ic-btn" data-ics="' + route.rank + '" title="Add to calendar" aria-label="Add to calendar">' + CAL_ICON + '</button></div>' +
+      '<div class="map-legend" id="legend-' + r + '">' + legend + '</div></div></div>';
   return '<article class="route' + (route.recommended ? ' featured' : '') + '" style="animation-delay:' + n * 45 + 'ms"><div class="route-main"><div class="route-content">' +
-    '<div class="route-top">' + tags + '<button class="save-route' + (isSaved ? ' saved' : '') + '" data-save="' + route.rank + '" title="Save journey" aria-label="Save journey" aria-pressed="' + isSaved + '">' + (isSaved ? '♥' : '♡') + '</button></div>' +
+    '<div class="route-top">' + tags + '<span class="card-icons">' + journeyIcons(route) + '<button class="save-route' + (isSaved ? ' saved' : '') + '" data-save="' + route.rank + '" title="Save journey" aria-label="Save journey" aria-pressed="' + isSaved + '">' + (isSaved ? '♥' : '♡') + '</button></span></div>' +
     '<div class="journey"><div class="end"><div class="time">' + clock(route.depart) + '</div><div class="code">' + esc(first) + '</div><div class="name">' + name(first) + '</div></div>' +
     '<div class="track-wrap"><div class="dur">' + esc(route.durationText) + '</div><div class="track">' + track + '</div><div class="via">' + via + '</div></div>' +
     '<div class="end arr"><div class="time">' + clock(route.arrive) + '</div><div class="code">' + esc(last) + '</div><div class="name">' + name(last) + '</div></div></div>' +
@@ -749,10 +758,9 @@ function shareSearch() {
     text: "Trains from " + stations[lastData.from] + " to " + stations[lastData.to] + " on " + shortDate(lastData.date) + ": " + lastData.count + " journeys" + (best ? ", fastest " + best.durationText + ", from ₹" + Math.min(...lastData.routes.map((r) => r.fareEstimate)) : "") + ".",
     url: searchUrl() });
 }
+const journeyText = (route) => ["RailMitra journey, " + route.durationText + ", " + (route.changes ? route.changes + " change" + (route.changes > 1 ? "s" : "") : "direct") + ", from ₹" + route.fareEstimate + ":", ...route.legs.map((l, i) => (i + 1) + ") " + legLine(l))].join("\n");
 function shareJourney(route) {
-  openShare({ kind: "Share journey", title: stations[lastData.from] + " → " + stations[lastData.to] + " · " + shortDate(lastData.date),
-    text: ["RailMitra journey, " + route.durationText + ", " + (route.changes ? route.changes + " change" + (route.changes > 1 ? "s" : "") : "direct") + ", from ₹" + route.fareEstimate + ":", ...route.legs.map((l, i) => (i + 1) + ") " + legLine(l))].join("\n"),
-    url: searchUrl({ j: route.rank }) });
+  openShare({ kind: "Share journey", title: stations[lastData.from] + " → " + stations[lastData.to] + " · " + shortDate(lastData.date), text: journeyText(route), url: searchUrl({ j: route.rank }) });
 }
 function shareTrain(t) {
   const first = t.stops[0], last = t.stops[t.stops.length - 1];
