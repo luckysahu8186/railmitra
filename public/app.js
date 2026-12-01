@@ -367,7 +367,7 @@ function haltList(halts) {
   const mid = halts.slice(1, -1);
   if (!mid.length) return '<p class="halts-none">Non-stop between these stations</p>';
   return '<details class="halts"><summary>' + mid.length + ' stop' + (mid.length > 1 ? 's' : '') + ' in between</summary><ol>' +
-    mid.map((h) => '<li><span class="t">' + (h.arr ? clock(h.arr) : '') + '</span><span>' + name(h.station) + ' <small>' + esc(h.station) + '</small></span></li>').join("") + '</ol></details>';
+    mid.map((h) => '<li><span class="t">' + (h.arr ? clock(h.arr) : '') + '</span><span>' + name(h.station) + ' <small class="stn-code">' + esc(h.station) + '</small></span></li>').join("") + '</ol></details>';
 }
 
 function toast(msg) {
@@ -518,6 +518,7 @@ function downloadIcs(route, data) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 const WA_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2.5a9.4 9.4 0 0 0-8.1 14.2L2.6 21.5l4.9-1.3A9.4 9.4 0 1 0 12 2.5Zm0 1.7a7.7 7.7 0 1 1-3.9 14.3l-.3-.2-2.9.8.8-2.8-.2-.3A7.7 7.7 0 0 1 12 4.2Zm-3.2 3.6c-.2 0-.5 0-.7.3-.3.3-1 .9-1 2.3s1 2.7 1.2 2.9c.1.2 2 3.1 4.9 4.3 2.4 1 2.9.8 3.4.7.5 0 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4l-.6-.4-1.9-.9c-.3-.1-.4-.1-.6.1l-.9 1.1c-.2.2-.3.2-.6.1a6.3 6.3 0 0 1-3.1-2.7c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.5l-.9-2c-.2-.5-.4-.5-.6-.5h-.5Z"/></svg>';
+const TRAIN_ICON = '<svg class="tk-train" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14M9 20l-2 2M15 20l2 2M8.5 13.5v.01M15.5 13.5v.01"/></svg>';
 // Share and WhatsApp icon buttons for a journey (card and map).
 const journeyIcons = (route) => '<button type="button" class="ic-btn ic-wa" data-wa-route="' + route.rank + '" title="Send on WhatsApp" aria-label="Send this journey on WhatsApp">' + WA_ICON + '</button>' +
   '<button type="button" class="ic-btn ic-share" data-share-route="' + route.rank + '" title="Share journey" aria-label="Share this journey">' + SHARE_ICON + '</button>';
@@ -593,8 +594,8 @@ function legCard(leg, date, pre = "") {
     '<div class="leg-title"><strong>' + esc(leg.trainName) + '</strong><small>' + esc(leg.trainType) + ' · ' + esc(leg.durationText) + (leg.km ? ' · about ' + leg.km + ' km' : '') + '</small></div>' + crowdPill(leg.crowd) + '</div>' +
     '<div class="leg-meta"><span class="' + (leg.days.length === 7 ? 'ok' : '') + '">' + runsText(leg.days) + '</span>' +
     (leg.coaches ? '<span class="' + (leg.coaches.pantry ? 'ok' : '') + '">' + (leg.coaches.pantry ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-2 2-3 5-3 8h3v10"/></svg>' + 'Pantry car' : 'No pantry car') + '</span>' : '') + '</div>' +
-    '<div class="leg-times"><div class="stop"><span class="t">' + clock(leg.dep) + '</span><span class="s">' + name(leg.from) + '<small>' + esc(leg.from) + '</small></span></div>' + haltList(leg.halts) +
-    '<div class="stop end-stop"><span class="t">' + clock(leg.arr) + '</span><span class="s">' + name(leg.to) + '<small>' + esc(leg.to) + '</small></span></div></div>' +
+    '<div class="leg-times"><div class="stop"><span class="t">' + clock(leg.dep) + '</span><span class="s">' + name(leg.from) + '<small class="stn-board">' + esc(leg.from) + '</small></span></div>' + haltList(leg.halts) +
+    '<div class="stop end-stop"><span class="t">' + clock(leg.arr) + '</span><span class="s">' + name(leg.to) + '<small class="stn-board">' + esc(leg.to) + '</small></span></div></div>' +
     '<div class="leg-tabs" role="tablist">' + tabs.map(([k, label], i) => '<button type="button" role="tab" data-tab="' + k + '" aria-selected="' + (i === 0) + '"' + (i === 0 ? ' class="active"' : '') + '>' + label + '</button>').join("") + '</div>' +
     '<div class="leg-panel active" data-panel="fares">' + (leg.classes.some((c) => c.fare != null) ? '<div class="fare-list">' + fareRows(leg) + '</div>' : '') + '</div>' +
     '<div class="leg-panel" data-panel="coaches">' + coachStrip(leg) + '</div></div>';
@@ -611,8 +612,12 @@ function routeCard(route, data, n, isSaved) {
   const legCount = route.legs.length, r = route.rank;
   const tickets = route.legs.map((leg, i) => {
     const color = LEG_COLORS[i % LEG_COLORS.length];
-    const pre = '<div class="tk-head" style="--c:' + color + '"><span class="tk-num">' + (i + 1) + '</span><span>' + name(leg.from) + ' → ' + name(leg.to) + '</span>' +
-      (i > 0 && route.waits[i - 1] ? '<em>after ' + esc(route.waits[i - 1].text) + ' wait</em>' : '') + '</div>';
+    // Boarding-pass stub: big station codes joined by a track with the train on it.
+    const pre = '<div class="tk-head" style="--c:' + color + '">' +
+      '<div class="tk-meta"><span class="tk-num">Train ' + (i + 1) + ' of ' + legCount + '</span>' + (i > 0 && route.waits[i - 1] ? '<em>after ' + esc(route.waits[i - 1].text) + ' wait</em>' : '') + '</div>' +
+      '<div class="tk-pass"><div class="tk-end"><b>' + esc(leg.from) + '</b><span>' + name(leg.from) + '</span><i>' + clock(leg.dep) + '</i></div>' +
+      '<div class="tk-line" aria-hidden="true"><span class="tk-rail"></span>' + TRAIN_ICON + '<small>' + esc(leg.durationText) + '</small></div>' +
+      '<div class="tk-end to"><b>' + esc(leg.to) + '</b><span>' + name(leg.to) + '</span><i>' + clock(leg.arr) + '</i></div></div></div>';
     return '<section class="ticket" aria-roledescription="slide" aria-label="Train ' + (i + 1) + ' of ' + legCount + '"' + (i ? ' aria-hidden="true" inert' : '') + '>' + legCard(leg, data.date, pre) + '</section>';
   }).join("");
   const legend = route.legs.map((leg, i) => '<button type="button" data-leg="' + i + '" class="' + (i ? '' : 'on') + '" style="--c:' + LEG_COLORS[i % LEG_COLORS.length] + '"><i></i><b>' + esc(leg.trainNo) + '</b> ' + esc(leg.from) + ' → ' + esc(leg.to) + '</button>').join("");

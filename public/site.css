@@ -455,3 +455,44 @@ body.sheet-open { overflow: hidden; }
 .map-tools { position: absolute; z-index: 500; top: 12px; right: 12px; display: flex; gap: 8px; }
 .map-tools .ic-btn { width: 42px; height: 42px; box-shadow: 0 6px 16px rgba(15, 23, 42, .22); }
 .jmap .leaflet-top.leaflet-left { margin: 4px; }
+
+/* ---------- Railway touches on the ticket ---------- */
+/* Boarding-pass stub */
+.tk-head { display: block; padding: 14px 20px 18px; background: linear-gradient(135deg, color-mix(in srgb, var(--c) 14%, var(--surface)), color-mix(in srgb, var(--c) 5%, var(--surface))); }
+.tk-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.tk-num { display: inline-flex; width: auto; height: auto; padding: 3px 10px; border-radius: 999px; background: var(--c); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.tk-head em { margin-left: 0; }
+.tk-pass { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.tk-end { display: flex; flex-direction: column; min-width: 0; max-width: 150px; }
+.tk-end.to { align-items: flex-end; text-align: right; }
+.tk-end b { font-family: var(--mono); font-size: 26px; font-weight: 700; letter-spacing: .02em; line-height: 1.05; color: var(--ink); }
+.tk-end span { max-width: 100%; overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.tk-end i { margin-top: 2px; color: var(--ink); font-family: var(--mono); font-size: 13px; font-style: normal; font-weight: 700; }
+.tk-end i small { color: var(--accent); font-size: 10px; }
+.tk-line { position: relative; display: flex; align-items: center; justify-content: center; height: 56px; }
+/* Two rails with sleepers between them */
+.tk-rail { position: absolute; left: 0; right: 0; top: 50%; height: 9px; margin-top: -5px; border-top: 2px solid var(--c); border-bottom: 2px solid var(--c);
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--c) 60%, transparent) 0 2px, transparent 2px 9px); opacity: .6; }
+.tk-train { position: relative; width: 32px; height: 32px; padding: 5px; border-radius: 10px; background: var(--surface); color: var(--c); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 40%, transparent), 0 4px 10px rgba(15, 23, 42, .15); animation: chug 3.2s ease-in-out infinite; }
+@keyframes chug { 0%, 100% { transform: translateX(-10px); } 50% { transform: translateX(10px); } }
+.tk-line small { position: absolute; bottom: -2px; color: var(--muted); font-size: 11px; font-weight: 700; }
+
+/* Train number like the board on the front of an engine */
+.ticket .leg-no { padding: 5px 9px; border-radius: 6px; background: #12161f; color: #ffb547; font-family: var(--mono); letter-spacing: .06em; box-shadow: inset 0 0 0 1px rgba(255, 181, 71, .25), 0 2px 6px rgba(0, 0, 0, .2); }
+
+/* Station codes like the yellow platform name boards */
+.stn-board { display: inline-block; margin-left: 8px; padding: 1px 7px; border: 1.5px solid #1a1a1a; border-radius: 3px; background: #f7d117; color: #111 !important; font-family: var(--mono); font-size: 11px !important; font-weight: 700 !important; letter-spacing: .06em; vertical-align: 2px; }
+.halts .stn-code { margin-left: 4px; padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, #f7d117 35%, transparent); color: var(--ink); font-family: var(--mono); font-size: 10px; }
+
+/* The stop list runs along a track */
+.ticket .leg-times:before { left: 2px; top: 14px; bottom: 14px; width: 6px; border-left: 2px solid color-mix(in srgb, var(--muted) 60%, transparent); border-right: 2px solid color-mix(in srgb, var(--muted) 60%, transparent);
+  background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--muted) 45%, transparent) 0 2px, transparent 2px 8px); }
+.ticket .stop:before { left: -1px; top: 10px; width: 14px; height: 14px; border-radius: 3px; border: 2.5px solid var(--brand); }
+.ticket .stop.end-stop:before { border-color: var(--accent); background: var(--accent); }
+.ticket .halts { margin-left: 22px; }
+.ticket .halts ol { padding-left: 12px; border-left: 0; }
+.ticket .halts li { position: relative; }
+.ticket .halts li:before { content: ""; position: absolute; left: -19px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); }
+
+@media (prefers-reduced-motion: reduce) { .tk-train { animation: none; } }
+@media (max-width: 560px) { .tk-end b { font-size: 20px; } .tk-end { max-width: 100px; } }
