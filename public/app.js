@@ -1018,8 +1018,16 @@ function lv2Dist(next, nextKm, dest, destKm) {
     (next ? '<span class="lv2-d next"><small>Next station</small><em>' + esc(next) + '</em>' + km(nextKm) + '</span>' : '') +
     (dest ? '<span class="lv2-d dest"><small>Destination</small><em>' + esc(dest) + '</em>' + km(destKm) + '</span>' : '') + '</div>';
 }
-function lv2Top(tag, title, sub, eta, dist) {
-  return '<div class="lv2-top"><div class="lv2-status"><span class="lv2-tag"><i></i>' + tag + '</span><div class="lv2-headline"><h4>' + title + '</h4>' + (dist || '') + '</div>' + (sub ? '<p>' + sub + '</p>' : '') + '</div>' +
+// Journey stats in the middle of the summary: distance covered, speed, arrival.
+function lv2Stats(coveredKm, totalKm, speed, arriveTime, arriveNote) {
+  const pct = coveredKm != null && totalKm ? Math.max(0, Math.min(100, Math.round(coveredKm / totalKm * 100))) : null;
+  return '<div class="lv2-stats">' +
+    (pct != null ? '<div class="lv2-stat wide"><small>Journey covered</small><b>' + Math.round(coveredKm) + ' <span>/ ' + Math.round(totalKm) + ' km</span></b><div class="lv2-mini"><i style="width:' + pct + '%"></i></div><em>' + pct + '% done</em></div>' : '') +
+    '<div class="lv2-stat"><small>Speed</small><b>' + (speed ? Math.round(speed) + ' <span>km/h</span>' : '–') + '</b><em>' + (speed ? 'right now' : 'not reported') + '</em></div>' +
+    (arriveTime ? '<div class="lv2-stat"><small>Reaches destination</small><b>' + arriveTime + '</b><em>' + arriveNote + '</em></div>' : '') + '</div>';
+}
+function lv2Top(tag, title, sub, eta, dist, stats) {
+  return '<div class="lv2-top"><div class="lv2-status"><span class="lv2-tag"><i></i>' + tag + '</span><div class="lv2-headline"><h4>' + title + '</h4>' + (dist || '') + '</div>' + (sub ? '<p>' + sub + '</p>' : '') + '</div>' + (stats || '') +
     (eta ? '<div class="lv2-eta"><small>Next stop</small><b>' + esc(eta.name) + '</b><span class="lv2-clock">' + eta.time + '</span><em>' + eta.note + '</em></div>' : '') + '</div>';
 }
 function lv2Track(fromCode, toCode, progress) {
@@ -1069,7 +1077,8 @@ function renderSched(box, p) {
   const rt = p.route || [], nx = at ? rt[run.index + 1] : rt[run.index + 1], dst = rt[rt.length - 1];
   const left = (x) => (x && x.km != null && run.km != null ? Math.max(0, x.km - run.km) : null);
   const dist = lv2Dist(nx && nx.name, left(nx), dst && dst.name, left(dst));
-  box.innerHTML = '<div class="lv2 sched">' + lv2Top("Timetable", at ? "At " + esc(run.at.name) : "On the move", at ? "Scheduled halt" : "Left " + esc(run.from.name) + " at " + esc(run.from.dep.time), eta, dist) +
+  const stats = lv2Stats(run.km, dst && dst.km, null, dst ? esc(dst.arr || "") : null, "as per timetable");
+  box.innerHTML = '<div class="lv2 sched">' + lv2Top("Timetable", at ? "At " + esc(run.at.name) : "On the move", at ? "Scheduled halt" : "Left " + esc(run.from.name) + " at " + esc(run.from.dep.time), eta, dist, stats) +
     (p.route ? lv2Route(p.route.map((x) => ({ code: x.code, time: x.dep || x.arr })), run.index, run.progress || 0, at) : (at ? '' : lv2Track(run.from.code, run.to.code, run.progress))) +
     lv2Foot((liveCfg.status ? "Live data unavailable · " : "") + "Position as per timetable · IST " + esc(p.now.time), false) + '</div>';
   focusRoute(box);
@@ -1102,18 +1111,23 @@ async function renderLive(box) {
   const lastIdx = last ? r.stops.indexOf(last) : 0;
   track = lv2Route(r.stops.map((x) => ({ code: x.code, time: hm(x.status === "departed" ? x.actualDeparture : (x.actualArrival || x.actualDeparture)) })), lastIdx, progress, !last);
   if (!next) { sub = "Reached " + esc(last ? last.name : "the destination"); }
+  const hereKm = r.current && r.current.kmFromOrigin != null ? r.current.kmFromOrigin : (last && last.km != null ? last.km : null);
   const rows = [...(last ? [last] : []), ...ahead.slice(0, 6)].map((x) => {
     const state = x.status === "departed" ? "done" : x === next ? "next" : "up";
     const sch = hm(x.scheduledArrival || x.scheduledDeparture), exp = hm(state === "done" ? x.actualDeparture : (x.actualArrival || x.actualDeparture));
     return '<li class="' + state + '"><span class="lv2-time"><b>' + exp + '</b>' + (sch !== exp ? '<s>' + sch + '</s>' : '') + '</span><i></i>' +
-      '<span class="lv2-stn"><b>' + esc(x.name) + '</b><small>' + esc(x.code) + (x.platform ? ' · PF ' + esc(x.platform) : '') + (state === "done" ? ' · departed' : state === "next" ? ' · next stop' : '') + '</small></span>' + delayChip(x.delay) + '</li>';
+      '<span class="lv2-stn"><b>' + esc(x.name) + '</b><small>' + esc(x.code) + (x.platform ? ' · PF ' + esc(x.platform) : '') + (state === "done" ? ' · departed' : state === "next" ? ' · next stop' : '') + '</small></span>' +
+      '<span class="lv2-km">' + (state !== "done" && x.km != null && hereKm != null ? Math.round(Math.max(0, x.km - hereKm)) + ' km' : '') + '</span>' + delayChip(x.delay) + '</li>';
   }).join("");
   const dest = r.stops[r.stops.length - 1];
   let here = r.current && r.current.kmFromOrigin != null ? r.current.kmFromOrigin : null;
   if (here == null && last && last.km != null) here = next && next.km != null ? last.km + (next.km - last.km) * Math.max(0, Math.min(1, progress)) : last.km;
   const away = (x) => (x && x.km != null && here != null ? Math.max(0, x.km - here) : null);
   const dist = lv2Dist(next && next.name, away(next), dest && dest !== next ? dest.name : (dest && dest.name), away(dest));
-  box.innerHTML = '<div class="lv2 ' + tone + '">' + lv2Top("Live", title, sub, eta, dist) + track +
+  const arrLate = dest && dest.delay;
+  const stats = lv2Stats(here, dest && dest.km, r.current && r.current.speedKmh, dest ? hm(dest.actualArrival || dest.scheduledArrival) : null,
+    dest ? esc(dest.code) + (arrLate > 0 ? ' · ' + minsText(arrLate) + ' late' : ' · on time') : '');
+  box.innerHTML = '<div class="lv2 ' + tone + '">' + lv2Top("Live", title, sub, eta, dist, stats) + track +
     (rows ? '<ol class="lv2-route">' + rows + '</ol>' : '') +
     lv2Foot((r.updatedAt ? "Updated " + hm(r.updatedAt) + " IST" : "Live") + " · RailRadar", true) + '</div>';
   focusRoute(box);

@@ -697,3 +697,28 @@ body.dark .lv2 { --lbg: color-mix(in srgb, var(--lc) 12%, var(--surface)); }
 .lv2-d b { color: var(--lc); font-family: var(--mono); font-size: 14px; font-weight: 700; }
 .lv2-d.dest { border-style: dashed; }
 .lv2-d.dest b { color: var(--ink); }
+
+/* Summary: status | journey stats | next stop */
+.lv2-top { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: start; }
+.lv2-stats { display: flex; flex-wrap: wrap; align-self: center; justify-content: center; gap: 10px; min-width: 0; }
+.lv2-stat { display: flex; flex-direction: column; gap: 2px; min-width: 96px; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1px solid color-mix(in srgb, var(--lc) 15%, var(--line)); }
+.lv2-stat.wide { min-width: 170px; }
+.lv2-stat small { color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.lv2-stat b { color: var(--ink); font-family: var(--mono); font-size: 17px; font-weight: 700; line-height: 1.15; }
+.lv2-stat b span { color: var(--muted); font-size: 11px; font-weight: 600; }
+.lv2-stat em { color: var(--muted); font-size: 11px; font-style: normal; font-weight: 600; }
+.lv2-mini { height: 5px; margin: 3px 0 1px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 18%, transparent); overflow: hidden; }
+.lv2-mini i { display: block; height: 100%; border-radius: 999px; background: var(--lc); }
+@media (max-width: 1100px) { .lv2-top { grid-template-columns: minmax(0, 1fr) auto; } .lv2-stats { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; } }
+.ticket .lv2-top { grid-template-columns: minmax(0, 1fr) auto; }
+.ticket .lv2-stats { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
+.ticket .lv2-stat { flex: 1; min-width: 0; }
+
+/* Station list runs along a railway track */
+.lv2-route li { grid-template-columns: 58px 22px minmax(0, 1fr) auto auto; }
+.lv2-route li:before { left: 73px; width: 10px; border-left: 2px solid color-mix(in srgb, var(--muted) 55%, transparent); border-right: 2px solid color-mix(in srgb, var(--muted) 55%, transparent);
+  background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--muted) 40%, transparent) 0 2px, transparent 2px 7px); }
+.lv2-route li.done:before { border-color: var(--lc); background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--lc) 55%, transparent) 0 2px, transparent 2px 7px); }
+.lv2-route li > i { width: 14px; height: 14px; border-radius: 4px; }
+.lv2-route li.next > i { width: 18px; height: 18px; border-radius: 5px; }
+.lv2-km { color: var(--muted); font-family: var(--mono); font-size: 12px; font-weight: 600; white-space: nowrap; }
