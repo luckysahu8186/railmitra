@@ -261,7 +261,7 @@ $("search").onsubmit = async (e) => {
     const res = await fetch("/api/search?" + params); const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Search failed");
     lastData = data; renderResults(data); renderQuickDates(); showResults();
-    $("shareBtn").hidden = false; $("shareBtn").dataset.link = location.origin + "/?" + new URLSearchParams({ from: fromCode, to: toCode, date: $("date").value });
+    $("shareBtn").hidden = false;
     if (data.count) loadFlex(data); else $("flex").hidden = true;
   } catch (err) { $("status").textContent = err.message; $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; showResults(); }
   finally { document.querySelector(".primary").classList.remove("loading"); $("results").classList.remove("busy"); }
@@ -333,10 +333,10 @@ const KIND_NAMES = { pantry: "Pantry car (kitchen)", guard: "Guard, luggage and 
 function coachStrip(t) {
   const c = t.coaches; if (!c) return '';
   const local = c.rake.every((x) => x.cls === "GN") && !c.rake.some((x) => x.kind);
-  const coach = (x, i) => '<span class="coach ' + (x.kind ? 'k-' + x.kind : 'c-' + x.cls) + '" title="Coach ' + (i + 1) + ': ' + esc(x.code) + ' · ' + esc(x.kind ? KIND_NAMES[x.kind] : COACH_NAMES[x.cls]) + '">' + (x.kind === "pantry" ? '🍽<br>' : '') + esc(x.code) + '</span>';
+  const coach = (x, i) => '<span class="coach ' + (x.kind ? 'k-' + x.kind : 'c-' + x.cls) + '" title="Coach ' + (i + 1) + ': ' + esc(x.code) + ' · ' + esc(x.kind ? KIND_NAMES[x.kind] : COACH_NAMES[x.cls]) + '">' + '' + esc(x.code) + '</span>';
   const order = ["1A", "2A", "3A", "3E", "EC", "CC", "SL", "2S", "GN"].filter((k) => c.counts[k]);
   return '<div class="rake-box"><div class="rake-head"><b>Coach layout</b><small>' + c.total + ' coaches · usual order from the ' + (local ? 'front' : 'engine') + '</small>' +
-    '<span class="pantry ' + (c.pantry ? 'yes' : 'no') + '">' + (c.pantry ? '🍽 Pantry car' : 'No pantry car') + '</span></div>' +
+    '<span class="pantry ' + (c.pantry ? 'yes' : 'no') + '">' + (c.pantry ? 'Pantry car' : 'No pantry car') + '</span></div>' +
     '<div class="rake"><span class="coach loco" title="' + (local ? 'Front of the train' : 'Engine') + '">' + (local ? '▶' : '🚆') + '</span>' + c.rake.map(coach).join("") + '</div>' +
     '<div class="rake-legend">' + order.map((k) => '<span><i class="coach c-' + k + '"></i>' + c.counts[k] + ' × ' + esc(COACH_NAMES[k]) + '</span>').join("") +
     (c.pantry ? '<span><i class="coach k-pantry"></i>Pantry</span>' : '') + '</div>' +
@@ -350,7 +350,7 @@ function crowdBoard(routes) {
   const list = [...seen.values()].sort((a, b) => b.crowd.level - a.crowd.level || a.trainNo.localeCompare(b.trainNo));
   return '<details class="crowd-board"><summary>Crowd by train <small>' + list.length + ' train' + (list.length > 1 ? 's' : '') + ', most crowded first</small></summary>' +
     list.map((l) => '<div class="cb-row"><b>' + esc(l.trainNo) + '</b><span>' + esc(l.trainName) + '<small>' + esc(l.trainType) + ' · ' + esc(l.crowd.note) + '</small></span>' + crowdPill(l.crowd) + '</div>').join("") +
-    '<p class="est-note">Estimated from train type, class mix, rush hours and weekend travel. Not live data.</p></details>';
+    '</details>';
 }
 
 // Running days: weekday 0=Sun..6=Sat, shown Monday first.
@@ -513,6 +513,7 @@ function downloadIcs(route, data) {
   a.download = "railmitra-" + data.from + "-" + data.to + "-" + data.date + ".ics"; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+const SHARE_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>';
 function whatsappLink(route, data) {
   const lines = ["RailMitra journey: " + stations[data.from] + " → " + stations[data.to] + " (" + shortDate(data.date) + ")"];
   route.legs.forEach((l, i) => lines.push((i + 1) + ") " + l.trainNo + " " + l.trainName + ": " + (stations[l.from] || l.from) + " " + l.dep.time + (l.dep.dayOffset ? " (+" + l.dep.dayOffset + "d)" : "") + " → " + (stations[l.to] || l.to) + " " + l.arr.time + (l.arr.dayOffset ? " (+" + l.arr.dayOffset + "d)" : "")));
@@ -546,7 +547,8 @@ $("flex").addEventListener("click", (e) => {
 });
 
 $("results").addEventListener("click", (e) => {
-  const ics = e.target.closest("[data-ics]");
+  const ics = e.target.closest("[data-ics]"), shareR = e.target.closest("[data-share-route]");
+  if (shareR && lastData) shareJourney(lastData.routes.find((r) => r.rank === Number(shareR.dataset.shareRoute)));
   const box = e.target.closest(".tk-box, .map-pane");
   if (box) {
     const rank = Number((box.closest(".journey-split").querySelector(".tk-box")).dataset.rank);
@@ -564,7 +566,7 @@ function setSortValues(routes) {
   const min = (f) => Math.min(...routes.map(f));
   const fewest = min((r) => r.changes), firstIn = routes.find((r) => r.arriveAbs === min((x) => x.arriveAbs));
   const values = routes.length ? {
-    smart: "Best overall", duration: routes.find((r) => r.durationMin === min((x) => x.durationMin)).durationText,
+    smart: routes[0].durationText + " · ₹" + routes[0].fareEstimate, duration: routes.find((r) => r.durationMin === min((x) => x.durationMin)).durationText,
     changes: fewest === 0 ? "Direct" : fewest + " change" + (fewest > 1 ? "s" : ""), arrival: firstIn.arrive.time + (firstIn.arrive.dayOffset ? " +" + firstIn.arrive.dayOffset + "d" : ""),
     wait: min((r) => r.waitMin) === 0 ? "No wait" : routes.find((r) => r.waitMin === min((x) => x.waitMin)).waitText, fare: "₹" + min((r) => r.fareEstimate),
     crowd: ["Low", "Moderate", "High", "Very high"][min((r) => r.crowdLevel)] + " crowd"
@@ -576,17 +578,16 @@ const runsText = (days) => CAL_ICON + (days.length === 7 ? 'Runs daily' : 'Runs 
 
 // One train of a journey: header, times, then Fares / Coaches / Live seats tabs.
 function legCard(leg, date, pre = "") {
-  const tabs = [["fares", "Fares"], ["coaches", "Coaches"], ["live", "Live seats"]];
+  const tabs = [["fares", "Fares"], ["coaches", "Coaches"]];
   return '<div class="leg">' + pre + '<div class="leg-head"><span class="leg-no">' + esc(leg.trainNo) + '</span>' +
     '<div class="leg-title"><strong>' + esc(leg.trainName) + '</strong><small>' + esc(leg.trainType) + ' · ' + esc(leg.durationText) + (leg.km ? ' · about ' + leg.km + ' km' : '') + '</small></div>' + crowdPill(leg.crowd) + '</div>' +
     '<div class="leg-meta"><span class="' + (leg.days.length === 7 ? 'ok' : '') + '">' + runsText(leg.days) + '</span>' +
-    (leg.coaches ? '<span class="' + (leg.coaches.pantry ? 'ok' : '') + '">' + (leg.coaches.pantry ? '🍽 Pantry car' : 'No pantry car') + '</span>' : '') + '</div>' +
+    (leg.coaches ? '<span class="' + (leg.coaches.pantry ? 'ok' : '') + '">' + (leg.coaches.pantry ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-2 2-3 5-3 8h3v10"/></svg>' + 'Pantry car' : 'No pantry car') + '</span>' : '') + '</div>' +
     '<div class="leg-times"><div class="stop"><span class="t">' + clock(leg.dep) + '</span><span class="s">' + name(leg.from) + '<small>' + esc(leg.from) + '</small></span></div>' + haltList(leg.halts) +
     '<div class="stop end-stop"><span class="t">' + clock(leg.arr) + '</span><span class="s">' + name(leg.to) + '<small>' + esc(leg.to) + '</small></span></div></div>' +
     '<div class="leg-tabs" role="tablist">' + tabs.map(([k, label], i) => '<button type="button" role="tab" data-tab="' + k + '" aria-selected="' + (i === 0) + '"' + (i === 0 ? ' class="active"' : '') + '>' + label + '</button>').join("") + '</div>' +
-    '<div class="leg-panel active" data-panel="fares">' + (leg.classes.some((c) => c.fare != null) ? '<div class="fare-list">' + fareRows(leg) + '</div>' : '') + '<p class="panel-note">' + esc(leg.crowd.note) + '.</p></div>' +
-    '<div class="leg-panel" data-panel="coaches">' + coachStrip(leg) + '</div>' +
-    '<div class="leg-panel" data-panel="live">' + liveBox(leg, date) + '</div></div>';
+    '<div class="leg-panel active" data-panel="fares">' + (leg.classes.some((c) => c.fare != null) ? '<div class="fare-list">' + fareRows(leg) + '</div>' : '') + '</div>' +
+    '<div class="leg-panel" data-panel="coaches">' + coachStrip(leg) + '</div></div>';
 }
 
 function routeCard(route, data, n, isSaved) {
@@ -613,9 +614,8 @@ function routeCard(route, data, n, isSaved) {
       '<div class="tk-viewport"><div class="tk-track">' + tickets + '</div></div></div>' +
     '<div class="map-pane"><div class="jmap" id="map-' + r + '"><span class="live-hint">Loading map…</span></div><div class="map-legend" id="legend-' + r + '">' + legend + '</div></div></div>' +
     '<div class="route-actions">' +
-    '<a class="live-btn" target="_blank" rel="noopener" href="' + whatsappLink(route, data) + '">Share on WhatsApp</a>' +
-    '<button type="button" class="live-btn" data-ics="' + route.rank + '">Add to calendar</button></div>' +
-    '<p class="est-note">Fares, crowd and coach layout are estimates, not official IRCTC data. Check IRCTC before booking.</p>';
+    '<button type="button" class="live-btn" data-share-route="' + route.rank + '">' + SHARE_ICON + 'Share journey</button>' +
+    '<button type="button" class="live-btn" data-ics="' + route.rank + '">' + CAL_ICON + 'Add to calendar</button></div>';
   return '<article class="route' + (route.recommended ? ' featured' : '') + '" style="animation-delay:' + n * 45 + 'ms"><div class="route-main"><div class="route-content">' +
     '<div class="route-top">' + tags + '<button class="save-route' + (isSaved ? ' saved' : '') + '" data-save="' + route.rank + '" title="Save journey" aria-label="Save journey" aria-pressed="' + isSaved + '">' + (isSaved ? '♥' : '♡') + '</button></div>' +
     '<div class="journey"><div class="end"><div class="time">' + clock(route.depart) + '</div><div class="code">' + esc(first) + '</div><div class="name">' + name(first) + '</div></div>' +
@@ -639,6 +639,10 @@ function renderResults(data) {
   const keys = saved().map((x) => x.key);
   journeyMaps.forEach((jm) => jm && jm.map.remove()); journeyMaps.clear();
   $("results").innerHTML = data.routes.map((route, n) => routeCard(route, data, n, keys.includes(data.from + '-' + data.to + '-' + data.date + '-' + route.rank))).join("") + crowdBoard(data.routes);
+  if (pendingJourney) {
+    const t = document.querySelector('[data-details="' + pendingJourney + '"]'); pendingJourney = null;
+    if (t) setTimeout(() => { t.click(); t.closest(".route").scrollIntoView({ behavior: "smooth", block: "start" }); }, 400);
+  }
 }
 
 // Card buttons: save, open details, switch a train's tab.
@@ -713,7 +717,7 @@ $("trainForm").onsubmit = async (e) => {
     const res = await fetch("/api/train/" + encodeURIComponent(no)); const t = await res.json();
     if (!res.ok) throw new Error(t.error);
     renderTrain(t); showResults();
-    $("shareBtn").hidden = false; $("shareBtn").dataset.link = location.origin + "/?" + new URLSearchParams({ train: t.no });
+    $("shareBtn").hidden = false; lastTrain = t;
   } catch (err) { $("status").textContent = err.message; $("status").className = "error"; $("eyebrowResult").textContent = "ACTION REQUIRED"; $("results").innerHTML = ""; }
 };
 
@@ -729,21 +733,69 @@ function renderTrain(t) {
     dayChips(t.days, 'Runs from ' + esc(first.name)) + '<div class="leg-info">' + classChips(t) + '</div>' + classTable(t, 'Fare by class, ' + first.name + ' → ' + last.name) + coachStrip(t) +
     '<div class="route-actions"><button type="button" class="live-btn" data-train-map>Show on map</button></div><div class="map" hidden></div>' +
     '<div class="tt-wrap"><table class="tt"><thead><tr><th>#</th><th>Station</th><th>Arrives</th><th>Departs</th><th>Halt</th><th>Day</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-    '<p class="est-note">Day 1 is the day the train leaves ' + esc(first.name) + '. Classes and coach layout are the usual ones for this train type; fares and crowd are estimates. Coach positions can change, so check the coach position board at the station.</p></article>';
+    '<p class="est-note">Day 1 is the day the train leaves ' + esc(first.name) + '.</p></article>';
   const btn = $("results").querySelector("[data-train-map]");
   const coord = Object.fromEntries(t.stops.map((s) => [s.station, s.coords]));
   btn.onclick = () => toggleMap(btn, [{ label: t.no + " " + t.name, halts: t.stops }], (c) => coord[c]);
 }
 
-// ---- Share the current search ----
-$("shareBtn").onclick = async () => {
-  const link = $("shareBtn").dataset.link; if (!link) return;
-  try {
-    if (navigator.share) await navigator.share({ title: "RailMitra", url: link });
-    else { await navigator.clipboard.writeText(link); toast("Link copied"); }
-  } catch { /* share sheet closed */ }
+// ---- Sharing: one sheet for a search, a journey or a train ----
+let lastTrain = null;
+const searchUrl = (extra = {}) => location.origin + location.pathname + "?" + new URLSearchParams({ from: lastData.from, to: lastData.to, date: lastData.date, sortBy: $("sortBy").value, maxChanges: $("maxChanges").value, ...extra });
+const legLine = (l) => l.trainNo + " " + l.trainName + ": " + (stations[l.from] || l.from) + " " + l.dep.time + (l.dep.dayOffset ? " (+" + l.dep.dayOffset + "d)" : "") + " → " + (stations[l.to] || l.to) + " " + l.arr.time + (l.arr.dayOffset ? " (+" + l.arr.dayOffset + "d)" : "");
+function shareSearch() {
+  const best = lastData.routes[0];
+  openShare({ kind: "Share search", title: stations[lastData.from] + " → " + stations[lastData.to],
+    text: "Trains from " + stations[lastData.from] + " to " + stations[lastData.to] + " on " + shortDate(lastData.date) + ": " + lastData.count + " journeys" + (best ? ", fastest " + best.durationText + ", from ₹" + Math.min(...lastData.routes.map((r) => r.fareEstimate)) : "") + ".",
+    url: searchUrl() });
+}
+function shareJourney(route) {
+  openShare({ kind: "Share journey", title: stations[lastData.from] + " → " + stations[lastData.to] + " · " + shortDate(lastData.date),
+    text: ["RailMitra journey, " + route.durationText + ", " + (route.changes ? route.changes + " change" + (route.changes > 1 ? "s" : "") : "direct") + ", from ₹" + route.fareEstimate + ":", ...route.legs.map((l, i) => (i + 1) + ") " + legLine(l))].join("\n"),
+    url: searchUrl({ j: route.rank }) });
+}
+function shareTrain(t) {
+  const first = t.stops[0], last = t.stops[t.stops.length - 1];
+  openShare({ kind: "Share train", title: t.no + " " + t.name, text: t.no + " " + t.name + ": " + first.name + " → " + last.name + ". Timetable, fares and coaches:", url: location.origin + location.pathname + "?train=" + t.no });
+}
+const SHARE_APPS = [
+  ["WhatsApp", "#25d366", (t, u) => "https://wa.me/?text=" + encodeURIComponent(t + "\n" + u)],
+  ["Telegram", "#229ed9", (t, u) => "https://t.me/share/url?url=" + encodeURIComponent(u) + "&text=" + encodeURIComponent(t)],
+  ["X", "#0f1419", (t, u) => "https://x.com/intent/post?text=" + encodeURIComponent(t) + "&url=" + encodeURIComponent(u)],
+  ["Email", "#6366f1", (t, u, title) => "mailto:?subject=" + encodeURIComponent("RailMitra: " + title) + "&body=" + encodeURIComponent(t + "\n\n" + u)],
+  ["SMS", "#0ea5e9", (t, u) => "sms:?&body=" + encodeURIComponent(t + " " + u)]
+];
+let shareData = null, shareReturn = null;
+function openShare(d) {
+  shareData = d; shareReturn = document.activeElement;
+  $("shareKind").textContent = d.kind; $("shareTitle").textContent = d.title; $("shareSum").textContent = d.text;
+  $("shareUrl").value = d.url; $("shareCopy").textContent = "Copy"; $("shareCopy").classList.remove("done");
+  $("shareApps").innerHTML = SHARE_APPS.map(([n, c, f]) => '<a class="share-app" target="_blank" rel="noopener" href="' + esc(f(d.text, d.url, d.title)) + '" style="--c:' + c + '"><i>' + n[0] + '</i>' + n + '</a>').join("") +
+    (navigator.share ? '<button type="button" class="share-app" data-native style="--c:#64748b"><i>⋯</i>More</button>' : '');
+  $("shareSheet").hidden = false; document.body.classList.add("sheet-open");
+  $("shareCopy").focus();
+  drawQr(d.url);
+}
+function closeShare() { $("shareSheet").hidden = true; document.body.classList.remove("sheet-open"); if (shareReturn) shareReturn.focus(); }
+function drawQr(url) {
+  const box = $("shareQr"); box.innerHTML = "";
+  const draw = () => { const q = qrcode(0, "M"); q.addData(url); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); };
+  if (window.qrcode) return draw();
+  const js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js";
+  js.onload = draw; js.onerror = () => box.closest(".share-qr").remove(); document.head.append(js);
+}
+$("shareSheet").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-share-close]")) return closeShare();
+  if (e.target.closest("[data-native]")) { try { await navigator.share({ title: "RailMitra", text: shareData.text, url: shareData.url }); } catch { /* closed */ } }
+});
+$("shareCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(shareData.url); } catch { $("shareUrl").select(); document.execCommand("copy"); }
+  $("shareCopy").textContent = "Copied ✓"; $("shareCopy").classList.add("done"); toast("Link copied");
 };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("shareSheet").hidden) closeShare(); });
+$("shareBtn").onclick = () => { if (!$("trainForm").hidden && lastTrain) shareTrain(lastTrain); else if (lastData) shareSearch(); };
 // Opening a shared link (?from=&to=&date= or ?train=) runs that search.
+let pendingJourney = null;
 function openSharedLink() {
   const q = new URLSearchParams(location.search);
   if (q.get("train")) { setMode("train"); $("trainQ").value = q.get("train"); $("trainForm").requestSubmit(); }
@@ -751,6 +803,9 @@ function openSharedLink() {
   else if (q.get("from") && q.get("to") && stations[q.get("from")] && stations[q.get("to")]) {
     $("from").value = stationLabel(q.get("from")); $("to").value = stationLabel(q.get("to"));
     if (/^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "")) $("date").value = q.get("date");
+    if (q.get("sortBy")) { $("sortBy").value = q.get("sortBy"); setSortTab(); }
+    if (["0", "1", "2"].includes(q.get("maxChanges"))) $("maxChanges").value = q.get("maxChanges");
+    pendingJourney = Number(q.get("j")) || null;
     renderQuickDates(); $("search").requestSubmit();
   }
   if (q.toString()) history.replaceState(null, "", location.pathname); // a refresh starts clean

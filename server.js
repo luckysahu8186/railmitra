@@ -21,7 +21,11 @@ const trainByNo = new Map(timetable.trains.map((t) => [t.no, t]));
 
 app.disable("x-powered-by");
 app.use(express.json());
-app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
+// Pages, styles and scripts are always revalidated so a change shows on the next load.
+app.use(express.static(path.join(__dirname, "public"), {
+  extensions: ["html"],
+  setHeaders: (res, file) => { if (/\.(html|css|js)$/.test(file)) res.setHeader("Cache-Control", "no-cache"); }
+}));
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", data: useIndia ? "india" : "sample", stations: Object.keys(timetable.stations).length, trains: timetable.trains.length, live: live.configured() });

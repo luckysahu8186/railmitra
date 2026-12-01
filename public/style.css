@@ -74,7 +74,7 @@ button { cursor: pointer; }
 .route:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--line)); box-shadow: var(--shadow-lg); transform: translateY(-2px); }
 .route.featured { border: 1.5px solid var(--brand); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.route-main { display: grid; grid-template-columns: minmax(0, 1fr) 180px; }
+.route-main { display: grid; grid-template-columns: minmax(0, 1fr) 190px; }
 .route-content { padding: 20px 24px 18px; min-width: 0; }
 .route-top { display: flex; align-items: center; gap: 8px; min-height: 30px; }
 .tag { padding: 4px 10px; border-radius: 99px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
@@ -109,9 +109,6 @@ body.dark .tag.best { color: #0a1020; }
 .train-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .route-side { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 18px; border-left: 1px dashed var(--line); background: var(--surface-2); text-align: center; position: relative; }
 /* Ticket notches */
-.route-side:before, .route-side:after { content: ""; position: absolute; left: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); }
-.route-side:before { top: -9px; }
-.route-side:after { bottom: -9px; }
 .route-side .fare { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
 .route-side span { color: var(--muted); font-size: 12px; }
 .route-side .wait-sum { margin-top: 4px; color: var(--accent); font-weight: 700; }
