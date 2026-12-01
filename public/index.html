@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
   <link rel="icon" href="img/favicon.png" type="image/png"><link rel="apple-touch-icon" href="img/logo.jpg">
-  <link rel="stylesheet" href="style.css?v=4">
-  <link rel="stylesheet" href="site.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="site.css?v=5">
 </head>
 <body class="home">
   <header class="site-nav on-photo">
@@ -21,9 +21,10 @@
         <a href="about.html">About</a>
       </nav>
       <div class="nav-actions">
-        <button class="nav-btn" id="savedBtn" type="button" title="Saved journeys" aria-label="Saved journeys"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg><span id="savedCount">0</span></button>
-        <button class="nav-btn" id="themeBtn" type="button" title="Switch theme" aria-label="Switch between light and dark theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
-        <button class="nav-btn menu-btn" id="menuBtn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <button class="nav-btn icon" id="savedBtn" type="button" title="Saved journeys" aria-label="Saved journeys" aria-controls="savedPanel"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg><span class="badge" id="savedCount" data-count="0">0</span></button>
+        <button class="nav-btn icon" id="themeBtn" type="button" title="Switch theme" aria-label="Switch between light and dark theme"><svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></button>
+        <a class="nav-cta" href="#" data-plan>Plan a trip</a>
+        <button class="nav-btn icon menu-btn" id="menuBtn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       </div>
     </div>
   </header>
@@ -121,25 +122,86 @@
         </div>
       </section>
 
-      <section class="block faq-teaser">
-        <div><h2>Questions?</h2><p>How fares are estimated, what “crowd” means, and how to book.</p></div>
-        <a class="pill-link" href="faq.html">Read the FAQ</a>
+      <section class="block" aria-labelledby="howTitle">
+        <div class="block-head"><p class="section-kicker">How it works</p><h2 id="howTitle">Three steps to a better trip</h2></div>
+        <ol class="steps">
+          <li><span class="step-n">01</span><h3>Search</h3><p>Enter any two stations and a date. Codes, names and small spelling mistakes all work.</p></li>
+          <li><span class="step-n">02</span><h3>Compare</h3><p>Sort by time, fare, waiting or crowd, then open a journey for fares, coaches and every stop.</p></li>
+          <li><span class="step-n">03</span><h3>Book on IRCTC</h3><p>Check live seats if you like, then book the train you picked on IRCTC.</p></li>
+        </ol>
+      </section>
+
+      <section class="block" aria-labelledby="trainsTitle">
+        <div class="block-head row"><div><p class="section-kicker">Popular trains</p><h2 id="trainsTitle">Famous trains, full timetables</h2></div><a class="text-link" href="./?mode=train">Find any train <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+        <div class="train-list">
+          <a class="train-item" href="./?train=22436"><span class="ti-type t-vb">Vande Bharat</span><b>New Delhi → Varanasi</b><small>22436 · 8h 00m · chair car and executive class</small><span class="ti-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+          <a class="train-item" href="./?train=12952"><span class="ti-type t-raj">Rajdhani</span><b>New Delhi → Mumbai Central</b><small>12952 · 15h 40m · AC sleeper, meals included</small><span class="ti-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+          <a class="train-item" href="./?train=12002"><span class="ti-type t-sht">Shatabdi</span><b>New Delhi → Rani Kamalapati</b><small>12002 · 8h 40m · day train, chair car</small><span class="ti-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+          <a class="train-item" href="./?train=12213"><span class="ti-type t-dur">Duronto</span><b>Yesvantpur → Delhi Sarai Rohilla</b><small>12213 · 32h 10m · few stops, pantry car</small><span class="ti-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+        </div>
+      </section>
+
+      <section class="stats-band" aria-label="RailMitra in numbers">
+        <div><b>8,550</b><span>stations</span></div>
+        <div><b>9,797</b><span>trains</span></div>
+        <div><b>9</b><span>coach classes</span></div>
+        <div><b>≤ 2</b><span>changes per journey</span></div>
+      </section>
+
+      <section class="block" aria-labelledby="classTitle">
+        <div class="block-head"><p class="section-kicker">Class guide</p><h2 id="classTitle">Which class is right for you?</h2></div>
+        <div class="class-grid">
+          <div class="class-card"><span class="cc-code c-1A">1A</span><h3>First AC</h3><p>Lockable cabins with bedding. The most private and the most expensive.</p></div>
+          <div class="class-card"><span class="cc-code c-2A">2A</span><h3>AC 2-tier</h3><p>Two berths a side with curtains. Calm coaches for long nights.</p></div>
+          <div class="class-card"><span class="cc-code c-3A">3A</span><h3>AC 3-tier</h3><p>Three berths a side. The most popular way to travel AC overnight.</p></div>
+          <div class="class-card"><span class="cc-code c-SL">SL</span><h3>Sleeper</h3><p>Non-AC berths with open windows. Good value, often busy.</p></div>
+          <div class="class-card"><span class="cc-code c-CC">CC</span><h3>AC Chair Car</h3><p>Reclining seats for day trips on Shatabdi and Vande Bharat.</p></div>
+          <div class="class-card"><span class="cc-code c-GN">GN</span><h3>General</h3><p>Unreserved. Buy at the counter or on UTS; a seat is not guaranteed.</p></div>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="tipsTitle">
+        <div class="block-head"><p class="section-kicker">Before you board</p><h2 id="tipsTitle">Travel tips</h2></div>
+        <div class="tips">
+          <div class="tip"><span class="tip-icon" aria-hidden="true">📅</span><div><h3>Book early</h3><p>Reserved tickets open 60 days before the journey day. Popular trains fill fast.</p></div></div>
+          <div class="tip"><span class="tip-icon" aria-hidden="true">⚡</span><div><h3>Tatkal for last minute</h3><p>Opens one day before travel: 10 AM for AC classes, 11 AM for non-AC.</p></div></div>
+          <div class="tip"><span class="tip-icon" aria-hidden="true">🪪</span><div><h3>Carry your ID</h3><p>Keep the original photo ID you booked with; the ticket checker may ask for it.</p></div></div>
+          <div class="tip"><span class="tip-icon" aria-hidden="true">🛰</span><div><h3>Check before you leave</h3><p>Trains can run late or change platform. Check NTES or the station display first.</p></div></div>
+        </div>
       </section>
     </div>
   </main>
 
+  <section class="cta" aria-labelledby="ctaTitle">
+    <img class="cta-bg" src="img/hero-video-poster.jpg" alt="" loading="lazy">
+    <div class="cta-body">
+      <p class="section-kicker">Ready when you are</p>
+      <h2 id="ctaTitle">Your next train is one search away</h2>
+      <p>Direct trains and smart connections across 8,550 stations, with the fare for every class.</p>
+      <div class="cta-actions"><a class="btn-primary" href="#" data-plan>Plan a journey <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn-ghost" href="faq.html">Read the FAQ</a></div>
+    </div>
+  </section>
+
   <footer class="site-foot">
     <div class="foot-inner">
-      <div class="foot-brand"><a class="brand" href="./"><img class="brand-mark" src="img/logo.jpg" width="30" height="30" alt=""><span>Rail<b>Mitra</b></span></a><p>A student project. Plan trips across Indian Railways; book on IRCTC.</p></div>
-      <nav class="foot-links" aria-label="Footer">
-        <a href="about.html">About</a><a href="faq.html">FAQ</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a>
+      <div class="foot-brand">
+        <a class="brand" href="./"><img class="brand-mark" src="img/logo.jpg" width="32" height="32" alt=""><span>Rail<b>Mitra</b></span></a>
+        <p>Plan train journeys across India: direct trains, smart connections, fares for every class, crowd and coaches. Then book on IRCTC.</p>
+      </div>
+      <nav class="foot-cols" aria-label="Footer">
+        <div><p class="foot-h">Explore</p><a href="./">Plan a journey</a><a href="./?mode=train">Find a train</a><a href="./?from=NDLS&amp;to=MMCT">Delhi → Mumbai</a></div>
+        <div><p class="foot-h">Help</p><a href="faq.html">FAQ</a><a href="about.html">About RailMitra</a><a href="about.html#credits">Photo credits</a></div>
+        <div><p class="foot-h">Legal</p><a href="terms.html">Terms of use</a><a href="privacy.html">Privacy policy</a></div>
       </nav>
     </div>
-    <p class="foot-note">Timetable data is a community snapshot; fares, crowd and coaches are estimates. <button class="link-btn" id="clearSaved" type="button">Clear saved journeys</button> · <a href="about.html#credits">Photo credits</a></p>
+    <div class="foot-bottom">
+      <p>© 2026 RailMitra · A student project, not affiliated with Indian Railways or IRCTC.</p>
+      <p>Fares, crowd and coaches are estimates · <button class="link-btn" id="clearSaved" type="button">Clear saved journeys</button></p>
+    </div>
   </footer>
 
   <div class="toast" id="toast" role="status" hidden></div>
-  <script src="site.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="site.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

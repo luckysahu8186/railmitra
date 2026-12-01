@@ -213,15 +213,17 @@ document.querySelectorAll("[data-sort]").forEach((b) => b.onclick = () => {
   if (lastData) $("search").requestSubmit();
 });
 $("printBtn").onclick = () => window.print();
-$("savedBtn").onclick = () => { $("savedPanel").hidden = !$("savedPanel").hidden; renderSaved(); };
+// Saved journeys open as a panel under the heart in the nav.
+$("savedBtn").onclick = () => { const open = $("savedPanel").hidden; $("savedPanel").hidden = !open; $("savedBtn").setAttribute("aria-expanded", open); if (open) renderSaved(); };
+document.addEventListener("mousedown", (e) => { if (!$("savedPanel").hidden && !e.target.closest("#savedPanel, #savedBtn")) { $("savedPanel").hidden = true; $("savedBtn").setAttribute("aria-expanded", "false"); } });
 $("clearSaved").onclick = () => { storeSaved([]); updateSavedCount(); renderSaved(); };
-function updateSavedCount() { $("savedCount").textContent = saved().length; }
+function updateSavedCount() { const n = saved().length; $("savedCount").textContent = n; $("savedCount").dataset.count = n; }
 
 function renderSaved() {
   const list = saved();
   $("savedPanel").innerHTML = list.length
     ? '<p>Saved journeys</p>' + list.map((x, i) => '<div class="saved-item"><span>' + esc(x.from) + ' → ' + esc(x.to) + ' · ' + esc(x.date) + '</span><button type="button" class="clear-btn" data-load="' + i + '">Load</button></div>').join("")
-    : '<p>No saved journeys yet.</p>';
+    : '<p>Saved journeys</p><span class="saved-empty">Tap ♡ on any journey to keep it here.</span>';
   document.querySelectorAll("[data-load]").forEach((b) => b.onclick = () => {
     const x = list[Number(b.dataset.load)]; $("from").value = x.fromCode ? stationLabel(x.fromCode) : $("from").value;
     $("to").value = x.toCode ? stationLabel(x.toCode) : $("to").value; $("date").value = x.date; $("search").requestSubmit();
