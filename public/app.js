@@ -144,7 +144,7 @@ function renderQuickDates() {
       '<small>' + top + '</small><b>' + d.getDate() + '</b><span>' + d.toLocaleDateString("en-IN", { month: "short" }) + '</span></button>';
   }).join("");
   document.querySelectorAll(".date-chip").forEach((b) => b.onclick = () => { $("date").value = b.dataset.date; renderQuickDates(); $("search").requestSubmit(); });
-  if (chosen) $("dateText").textContent = new Date(chosen + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  if (chosen) $("dateText").textContent = new Date(chosen + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 }
 
 // Calendar for the journey date (the browser's own picker can't be styled).
