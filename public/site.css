@@ -636,3 +636,14 @@ body.dark .stop-tip.end { --tc: #e6eaf3; } body.dark .tear-pin.end { --pc: #3341
 .live-train svg { position: relative; width: 30px; height: 30px; padding: 5px; border-radius: 50%; background: #16a34a; color: #fff; border: 2.5px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .35); animation: none; }
 .stop-tip.live { --tc: #16a34a; }
 @media (prefers-reduced-motion: reduce) { .live-train i, .rs-dot.on { animation: none; } }
+.rs-live-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rs-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: #12161f; color: #6ee7a0; font-size: 11px; font-weight: 800; letter-spacing: .1em; }
+.rs-live-top small { margin-left: auto; color: var(--muted); font-size: 11px; }
+.rs-live-card p { line-height: 1.7; }
+.rs-live-card .late, .rs-table .late { color: #dc2626; font-weight: 700; }
+.rs-table .ok { color: #15803d; font-weight: 700; }
+.rs-table { width: 100%; margin-top: 4px; border-collapse: collapse; font-size: 12px; }
+.rs-table th { padding: 6px 4px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-align: left; text-transform: uppercase; border-bottom: 1px solid var(--line); }
+.rs-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); font-family: var(--mono); white-space: nowrap; }
+.rs-table td:first-child { font-family: inherit; font-weight: 600; white-space: normal; }
+.rs-src { margin-top: 2px; }

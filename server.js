@@ -153,11 +153,28 @@ app.get("/api/position/:no", (req, res) => {
   res.json({ no: t.no, name: t.name, ...scheduledPosition(t, timetable.stations, coords) });
 });
 
+// Where the train is now from the live times: at its last reported stop, or
+// between the last stop it left and the next one, by time.
+function livePosition(r) {
+  const t = (x) => (x ? Date.parse(x) : NaN), now = Date.now();
+  const stops = r.stops.filter((x) => coords[x.code]);
+  let k = -1;
+  stops.forEach((x, i) => { if (x.status === "departed" || x.status === "arrived" || t(x.actualDeparture) <= now) k = i; });
+  if (k < 0) return stops[0] ? { lat: coords[stops[0].code][0], lng: coords[stops[0].code][1], at: stops[0].code } : null;
+  const a = stops[k], b = stops[k + 1];
+  const left = t(a.actualDeparture);
+  if (!b || a.status === "arrived" || !(left <= now)) return { lat: coords[a.code][0], lng: coords[a.code][1], at: a.code };
+  const reach = t(b.actualArrival) || t(b.scheduledArrival), f = Math.max(0, Math.min(1, (now - left) / (reach - left || 1)));
+  const [c1, c2] = [coords[a.code], coords[b.code]];
+  return { lat: c1[0] + (c2[0] - c1[0]) * f, lng: c1[1] + (c2[1] - c1[1]) * f, from: a.code, to: b.code, progress: Math.round(f * 100) / 100 };
+}
+
 // Live running status (needs RAILRADAR_KEY): GET /api/live/12951?date=2026-12-07
 app.get("/api/live/:train", async (req, res) => {
   try {
     const r = await live.liveStatus(req.params.train, req.query.date);
     if (r.current) r.current.coords = coords[r.current.code] || null;
+    r.position = livePosition(r);
     res.json(r);
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });

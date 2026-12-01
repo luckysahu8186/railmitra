@@ -1028,31 +1028,39 @@ async function loadStatus(box, force) {
       html += '<p class="rs-note">Next departure from <b>' + esc(p.next.station.name) + '</b> on <b>' + istDay(p.next.date) + '</b> at <b>' + esc(p.next.time) + '</b>.</p>';
     }
     html += '<div class="rs-live">' + (liveCfg.status
-      ? '<button type="button" class="live-btn primary-sm" data-live-status>Check live delay</button><div class="rs-live-out" aria-live="polite"></div>'
+      ? '<button type="button" class="live-btn primary-sm" data-live-status>Check live status</button><div class="rs-live-out" aria-live="polite"></div>'
       : '<p class="rs-note muted-note">Positions are from the timetable. Live delay needs a RailRadar key (see README).</p>') + '</div>';
     box.innerHTML = html;
+    const liveBtn = box.querySelector("[data-live-status]"); if (liveBtn && (run || !p.next)) loadLive(liveBtn);
   } catch {
     box.innerHTML = '<span class="live-err">Could not load the running status.</span>'; delete box.dataset.loaded;
   }
   const tk = box.closest(".tk-box"); if (tk) fitTicketHeight(Number(tk.dataset.rank));
 }
+// Live status from RailRadar: delay, where it is, and expected times ahead.
+const hm = (iso) => (iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }) : "–");
 async function loadLive(btn) {
   const box = btn.closest(".status-box"), out = box.querySelector(".rs-live-out");
-  btn.disabled = true; out.innerHTML = '<span class="live-hint">Asking RailRadar…</span>';
+  btn.disabled = true; btn.textContent = "Updating…";
   try {
     const res = await fetch("/api/live/" + encodeURIComponent(box.dataset.train)); const r = await res.json();
     if (!res.ok) throw new Error(r.error);
     const late = r.delayMinutes, lateText = late == null ? "Delay unknown" : late <= 0 ? "On time" : minsText(late) + " late";
-    const upd = r.updatedAt ? new Date(r.updatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }) : null;
-    out.innerHTML = '<div class="rs-live-card"><span class="rs-delay ' + (late == null ? '' : late <= 5 ? 'ok' : late <= 30 ? 'mid' : 'bad') + '">' + esc(lateText) + '</span>' +
-      (r.current ? '<p><b>' + esc(r.current.name) + '</b> ' + (r.current.status === "at-station" ? 'at the station' : 'last passed') + (r.current.speedKmh ? ' · ' + Math.round(r.current.speedKmh) + ' km/h' : '') + '</p>' : '') +
-      (r.nextHalt ? '<p>Next halt: <b>' + esc(r.nextHalt.name) + '</b></p>' : '') +
-      '<small>Live from RailRadar' + (upd ? ', updated ' + upd + ' IST' : '') + '</small></div>';
-    if (r.current && r.current.coords) {
-      box._pos = { lat: r.current.coords[0], lng: r.current.coords[1], label: "<em>Live · " + esc(lateText) + "</em><b>" + esc(r.current.name) + "</b>" };
+    const cls = late == null ? "" : late <= 5 ? "ok" : late <= 30 ? "mid" : "bad";
+    const ahead = r.stops.filter((x) => x.status !== "departed").slice(0, 5);
+    const lastLeft = [...r.stops].reverse().find((x) => x.status === "departed");
+    out.innerHTML = '<div class="rs-live-card">' +
+      '<div class="rs-live-top"><span class="rs-badge"><i class="rs-dot on"></i>LIVE</span><span class="rs-delay ' + cls + '">' + esc(lateText) + '</span>' + (r.updatedAt ? '<small>Updated ' + hm(r.updatedAt) + ' IST</small>' : '') + '</div>' +
+      '<p>' + (r.current ? 'Near <b>' + esc(r.current.name) + '</b>' + (r.current.speedKmh ? ' · ' + Math.round(r.current.speedKmh) + ' km/h' : '') : '') +
+        (lastLeft ? '<br>Left <b>' + esc(lastLeft.name) + '</b> at ' + hm(lastLeft.actualDeparture) + (lastLeft.delay ? ' <span class="late">(' + lastLeft.delay + 'm late)</span>' : '') : '') + '</p>' +
+      (ahead.length ? '<table class="rs-table"><thead><tr><th>Next stations</th><th>Sch.</th><th>Expected</th><th>PF</th></tr></thead><tbody>' +
+        ahead.map((x) => '<tr><td>' + esc(x.name) + ' <span class="stn-code">' + esc(x.code) + '</span></td><td>' + hm(x.scheduledArrival || x.scheduledDeparture) + '</td><td class="' + (x.delay > 5 ? 'late' : 'ok') + '">' + hm(x.actualArrival || x.actualDeparture) + '</td><td>' + esc(x.platform ?? '–') + '</td></tr>').join("") + '</tbody></table>' : '') +
+      '<small class="rs-src">Live from RailRadar (unofficial). Times are IST.</small></div>';
+    if (r.position) {
+      box._pos = { lat: r.position.lat, lng: r.position.lng, label: "<em>Live · " + esc(lateText) + "</em><b>" + esc(r.current ? r.current.name : (r.position.from || r.position.at)) + "</b>" + (r.nextHalt ? "<span>Next: " + esc(r.nextHalt.name) + "</span>" : "") };
       placeTrain(mapFor(box), box._pos);
     }
   } catch (err) { out.innerHTML = '<span class="live-err">' + esc(err.message || "Live status failed") + '</span>'; }
-  finally { btn.disabled = false; const tk = box.closest(".tk-box"); if (tk) fitTicketHeight(Number(tk.dataset.rank)); }
+  finally { btn.disabled = false; btn.textContent = "Refresh live status"; const tk = box.closest(".tk-box"); if (tk) fitTicketHeight(Number(tk.dataset.rank)); }
 }
 $("results").addEventListener("click", (e) => { const b = e.target.closest("[data-live-status]"); if (b) loadLive(b); });
