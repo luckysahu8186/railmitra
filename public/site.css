@@ -777,3 +777,23 @@ body.dark .sb-seg:focus-within { background: rgba(242, 107, 29, .08); }
 .swap { width: 38px; height: 38px; border: 1px solid #e5e7eb; color: #64748b; }
 .swap:hover { color: var(--accent); border-color: var(--accent); }
 @media (min-width: 761px) { .go { height: 60px; border-radius: 18px; padding: 0 26px; } }
+
+/* ---------- Clean progress lines (replaces the rail-and-sleeper look) ---------- */
+/* Live status: station list */
+.lv2-route li { grid-template-columns: 58px 22px minmax(0, 1fr) auto auto; }
+.lv2-route li:before { left: 76px; width: 3px; border: 0; border-radius: 2px; background: color-mix(in srgb, var(--muted) 22%, transparent); }
+.lv2-route li.done:before { border: 0; background: var(--lc); }
+.lv2-route li.next:before { background: linear-gradient(180deg, var(--lc) 50%, color-mix(in srgb, var(--muted) 22%, transparent) 50%); }
+.lv2-route li > i { width: 12px; height: 12px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, var(--muted) 45%, transparent); background: var(--surface); }
+.lv2-route li.done > i { border-color: var(--lc); background: var(--lc); }
+.lv2-route li.next > i { width: 18px; height: 18px; border-radius: 50%; border: 4px solid var(--lc); background: var(--surface); box-shadow: 0 0 0 5px color-mix(in srgb, var(--lc) 16%, transparent); }
+.lv2-route li.done { opacity: .55; }
+
+/* Ticket: stop list */
+.ticket .leg-times:before { left: 6px; width: 3px; border: 0; border-radius: 2px; background: linear-gradient(180deg, var(--brand), var(--accent)); opacity: .35; }
+.ticket .stop:before { left: 1px; top: 11px; width: 13px; height: 13px; border-radius: 50%; border: 3px solid var(--brand); background: var(--surface); }
+.ticket .stop.end-stop:before { border-color: var(--accent); background: var(--accent); }
+.ticket .halts li:before { left: -17px; width: 7px; height: 7px; border: 0; background: color-mix(in srgb, var(--muted) 55%, transparent); }
+
+/* Ticket header: a simple dashed route line */
+.tk-rail { height: 2px; margin-top: -1px; border: 0; opacity: 1; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, transparent) 0 6px, transparent 6px 11px); }
