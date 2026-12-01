@@ -759,3 +759,42 @@ body.dark .ic-from { color: #4ade80; } body.dark .ic-to { color: #fb923c; } body
   .sb-seg + .sb-seg:before { top: 0; bottom: auto; left: 60px; right: 12px; }
   .swap { right: 20px; top: 66px; }
 }
+
+/* ---------- Search form v3: label above a soft filled field ---------- */
+.search-bar.sf { align-items: flex-end; gap: 12px; padding: 18px 18px 18px 20px; border-radius: 24px; background: #fff; border: 1px solid rgba(255, 255, 255, .85); color: #111827;
+  box-shadow: 0 1px 2px rgba(4, 8, 22, .1), 0 10px 24px rgba(4, 8, 22, .16), 0 30px 60px -16px rgba(4, 8, 22, .5); }
+body.dark .search-bar.sf { background: #fff; border-color: rgba(255, 255, 255, .85); color: #111827; }
+.sf-group { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 0; }
+.sf-from, .sf-to { flex-grow: 1.35; } .sf-date { flex-grow: 1; } .sf-chg { flex-grow: .8; } .sf-train { flex-grow: 1; }
+.sf-label { padding-left: 2px; color: #111827; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.sf-label i { color: #dc2626; font-style: normal; }
+.sf-field { position: relative; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; border: 1.5px solid transparent; border-radius: 14px; background: #f3f4f6; transition: background .2s, border-color .2s, box-shadow .2s; }
+.sf-field:hover { background: #eceef1; }
+.sf-field:focus-within { border-color: #111827; background: #fff; box-shadow: 0 0 0 4px rgba(17, 24, 39, .08); }
+.sf-ic { flex-shrink: 0; display: grid; place-items: center; color: #6b7280; }
+.sf-field:focus-within .sf-ic { color: #111827; }
+.sf-field input, .sf-field select, .sf-field .date-btn { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: #111827; font-size: 15px; font-weight: 500; text-overflow: ellipsis; }
+.sf-field input::placeholder { color: #9ca3af; font-weight: 400; }
+.sf-field select { appearance: none; -webkit-appearance: none; cursor: pointer; }
+.sf-chev { position: absolute; right: 12px; color: #6b7280; pointer-events: none; display: grid; }
+.sf-field .date-btn { display: flex; align-items: center; justify-content: flex-start; font-weight: 500; }
+.search-bar.sf .swap { align-self: flex-end; flex: 0 0 36px; width: 36px; height: 36px; margin: 0 -4px 8px; border: 1px solid #e5e7eb; background: #fff; color: #6b7280; box-shadow: 0 2px 6px rgba(15, 23, 42, .1); transform: none; }
+.search-bar.sf .swap:hover { color: #111827; border-color: #111827; transform: rotate(180deg); }
+.sf-go { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; width: auto !important; height: 52px !important; padding: 0 22px !important; margin: 0 !important; border-radius: 14px !important;
+  background: #111827 !important; color: #fff; font-size: 15px; font-weight: 700; box-shadow: 0 8px 20px -6px rgba(17, 24, 39, .55) !important; transition: background .2s, transform .2s; }
+.sf-go:hover { background: #ef5f1f !important; transform: translateY(-1px) !important; }
+.sf-go span { position: static !important; width: auto !important; height: auto !important; overflow: visible !important; clip: auto !important; white-space: nowrap; }
+.search-bar.sf .suggest { top: calc(100% + 8px); left: 0; width: max(100%, 300px); }
+.search-bar.sf .cal { top: calc(100% + 10px); left: 0; }
+/* drop the v2 segment chrome on this form */
+.search-bar.sf .sf-group:before { display: none; }
+@media (max-width: 1100px) { .sf-go span { display: none; } .sf-go { padding: 0 16px !important; } }
+@media (max-width: 760px) {
+  .search-bar.sf { flex-direction: column; align-items: stretch; gap: 14px; padding: 18px; }
+  .search-bar.sf .swap { position: absolute; right: 26px; top: 92px; margin: 0; transform: rotate(90deg); }
+  .search-bar.sf .swap:hover { transform: rotate(270deg); }
+  .sf-go span { display: inline; }
+  .sf-go { justify-content: center; width: 100% !important; }
+}
+.sf-field .date-btn:focus-visible { outline: none; }
+.sf-date .sf-field:has(.date-btn[aria-expanded="true"]) { border-color: #111827; background: #fff; box-shadow: 0 0 0 4px rgba(17, 24, 39, .08); }
