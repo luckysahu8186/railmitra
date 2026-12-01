@@ -91,9 +91,9 @@ async function liveStatus(train, date) {
     return {
       train, trainName: d.trainName, startDate: d.startDate, status: d.status, isLive: Boolean(d.isLive),
       delayMinutes: d.delayMinutes ?? cur.delayMinutes ?? null, updatedAt: d.lastUpdatedAt || null,
-      current: cur.stationCode ? { code: cur.stationCode, name: cur.stationName, status: cur.status, speedKmh: cur.speedKmh ?? null, kmFromLast: cur.distanceFromLastStationKm ?? null } : null,
+      current: cur.stationCode ? { code: cur.stationCode, name: cur.stationName, status: cur.status, speedKmh: cur.speedKmh ?? null, kmFromLast: cur.distanceFromLastStationKm ?? null, kmFromOrigin: cur.distanceFromOriginKm ?? null } : null,
       previousHalt: halt(d.previousHalt), nextHalt: halt(d.nextHalt),
-      stops: (d.route || []).filter((r) => r.isHalt !== false).map((r) => ({ code: r.stationCode, name: r.stationName, status: r.status, platform: r.platform ?? null,
+      stops: (d.route || []).filter((r) => r.isHalt !== false).map((r) => ({ code: r.stationCode, name: r.stationName, status: r.status, platform: r.platform ?? null, km: typeof r.distance === "number" ? r.distance : null,
         scheduledArrival: r.scheduledArrival ?? null, scheduledDeparture: r.scheduledDeparture ?? null,
         actualArrival: r.actualArrival ?? null, actualDeparture: r.actualDeparture ?? null, delay: r.delayDeparture ?? r.delayArrival ?? null }))
     };

@@ -5,6 +5,8 @@
 // For every run that has started but not finished, this finds the stop the
 // train is at, or the two stops it is between and how far along it is.
 
+const { trackKm } = require("./trainInfo");
+
 const DAY = 1440;
 const IST = 330; // minutes ahead of UTC
 
@@ -46,7 +48,16 @@ function scheduledPosition(train, stations, coords, now = Date.now()) {
     const weekday = (t.weekday + k) % 7;
     if (train.days.includes(weekday) && (k > 0 || first > t.min)) next = { date: addDays(t.date, k), time: clock(first).time, station: stop(stops[0]) };
   }
-  const route = stops.map((s) => ({ code: s.station, name: stations[s.station] || s.station, arr: s.arr == null ? null : clock(s.arr).time, dep: s.dep == null ? null : clock(s.dep).time }));
+  // Distance from the first station along the halts (null where a halt has no coordinates).
+  let km = 0;
+  const route = stops.map((s, i) => {
+    if (i > 0 && km != null) { const step = trackKm([stops[i - 1].station, s.station], coords); km = step == null ? null : km + step; }
+    return { code: s.station, name: stations[s.station] || s.station, arr: s.arr == null ? null : clock(s.arr).time, dep: s.dep == null ? null : clock(s.dep).time, km };
+  });
+  for (const run of runs) {
+    const a = route[run.index], b = route[run.index + 1];
+    if (a.km != null) run.km = run.state === "at" || !b || b.km == null ? a.km : Math.round(a.km + (b.km - a.km) * run.progress);
+  }
   return { now: { date: t.date, time: clock(t.min).time }, route, runs: runs.sort((a, b) => a.minutesSinceStart - b.minutesSinceStart), next };
 }
 

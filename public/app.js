@@ -1011,8 +1011,15 @@ const refit = (box) => { const tk = box.closest(".tk-box"); if (tk) fitTicketHei
 
 // Live card pieces: top summary, station-to-station strip, route chart, footer.
 const delayChip = (m) => (m == null ? '' : m <= 0 ? '<span class="lv2-chip ok">On time</span>' : '<span class="lv2-chip ' + (m > 30 ? 'bad' : m > 5 ? 'mid' : 'ok') + '">+' + minsText(m) + '</span>');
-function lv2Top(tag, title, sub, eta) {
-  return '<div class="lv2-top"><div class="lv2-status"><span class="lv2-tag"><i></i>' + tag + '</span><h4>' + title + '</h4>' + (sub ? '<p>' + sub + '</p>' : '') + '</div>' +
+// Next station and destination with the distance left, shown beside the headline.
+function lv2Dist(next, nextKm, dest, destKm) {
+  const km = (k) => (k == null ? '' : '<b>' + (k < 10 ? k.toFixed(1) : Math.round(k)) + ' km</b>');
+  return '<div class="lv2-dist">' +
+    (next ? '<span class="lv2-d next"><small>Next station</small><em>' + esc(next) + '</em>' + km(nextKm) + '</span>' : '') +
+    (dest ? '<span class="lv2-d dest"><small>Destination</small><em>' + esc(dest) + '</em>' + km(destKm) + '</span>' : '') + '</div>';
+}
+function lv2Top(tag, title, sub, eta, dist) {
+  return '<div class="lv2-top"><div class="lv2-status"><span class="lv2-tag"><i></i>' + tag + '</span><div class="lv2-headline"><h4>' + title + '</h4>' + (dist || '') + '</div>' + (sub ? '<p>' + sub + '</p>' : '') + '</div>' +
     (eta ? '<div class="lv2-eta"><small>Next stop</small><b>' + esc(eta.name) + '</b><span class="lv2-clock">' + eta.time + '</span><em>' + eta.note + '</em></div>' : '') + '</div>';
 }
 function lv2Track(fromCode, toCode, progress) {
@@ -1059,7 +1066,10 @@ function renderSched(box, p) {
   }
   const at = run.state === "at";
   const eta = at ? { name: run.at.name, time: esc(run.at.dep.time), note: "departs" } : { name: run.to.name, time: esc(run.to.arr.time), note: "in " + minsText(run.minutesToNext) };
-  box.innerHTML = '<div class="lv2 sched">' + lv2Top("Timetable", at ? "At " + esc(run.at.name) : "On the move", at ? "Scheduled halt" : "Left " + esc(run.from.name) + " at " + esc(run.from.dep.time), eta) +
+  const rt = p.route || [], nx = at ? rt[run.index + 1] : rt[run.index + 1], dst = rt[rt.length - 1];
+  const left = (x) => (x && x.km != null && run.km != null ? Math.max(0, x.km - run.km) : null);
+  const dist = lv2Dist(nx && nx.name, left(nx), dst && dst.name, left(dst));
+  box.innerHTML = '<div class="lv2 sched">' + lv2Top("Timetable", at ? "At " + esc(run.at.name) : "On the move", at ? "Scheduled halt" : "Left " + esc(run.from.name) + " at " + esc(run.from.dep.time), eta, dist) +
     (p.route ? lv2Route(p.route.map((x) => ({ code: x.code, time: x.dep || x.arr })), run.index, run.progress || 0, at) : (at ? '' : lv2Track(run.from.code, run.to.code, run.progress))) +
     lv2Foot((liveCfg.status ? "Live data unavailable · " : "") + "Position as per timetable · IST " + esc(p.now.time), false) + '</div>';
   focusRoute(box);
@@ -1098,7 +1108,12 @@ async function renderLive(box) {
     return '<li class="' + state + '"><span class="lv2-time"><b>' + exp + '</b>' + (sch !== exp ? '<s>' + sch + '</s>' : '') + '</span><i></i>' +
       '<span class="lv2-stn"><b>' + esc(x.name) + '</b><small>' + esc(x.code) + (x.platform ? ' · PF ' + esc(x.platform) : '') + (state === "done" ? ' · departed' : state === "next" ? ' · next stop' : '') + '</small></span>' + delayChip(x.delay) + '</li>';
   }).join("");
-  box.innerHTML = '<div class="lv2 ' + tone + '">' + lv2Top("Live", title, sub, eta) + track +
+  const dest = r.stops[r.stops.length - 1];
+  let here = r.current && r.current.kmFromOrigin != null ? r.current.kmFromOrigin : null;
+  if (here == null && last && last.km != null) here = next && next.km != null ? last.km + (next.km - last.km) * Math.max(0, Math.min(1, progress)) : last.km;
+  const away = (x) => (x && x.km != null && here != null ? Math.max(0, x.km - here) : null);
+  const dist = lv2Dist(next && next.name, away(next), dest && dest !== next ? dest.name : (dest && dest.name), away(dest));
+  box.innerHTML = '<div class="lv2 ' + tone + '">' + lv2Top("Live", title, sub, eta, dist) + track +
     (rows ? '<ol class="lv2-route">' + rows + '</ol>' : '') +
     lv2Foot((r.updatedAt ? "Updated " + hm(r.updatedAt) + " IST" : "Live") + " · RailRadar", true) + '</div>';
   focusRoute(box);
