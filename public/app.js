@@ -216,17 +216,54 @@ $("printBtn").onclick = () => window.print();
 // Saved journeys open as a panel under the heart in the nav.
 $("savedBtn").onclick = () => { const open = $("savedPanel").hidden; $("savedPanel").hidden = !open; $("savedBtn").setAttribute("aria-expanded", open); if (open) renderSaved(); };
 document.addEventListener("mousedown", (e) => { if (!$("savedPanel").hidden && !e.target.closest("#savedPanel, #savedBtn")) { $("savedPanel").hidden = true; $("savedBtn").setAttribute("aria-expanded", "false"); } });
-$("clearSaved").onclick = () => { storeSaved([]); updateSavedCount(); renderSaved(); };
+$("clearSaved").onclick = () => { storeSaved([]); updateSavedCount(); renderSaved(); syncSaveButtons(); toast("Saved journeys cleared"); };
 function updateSavedCount() { const n = saved().length; $("savedCount").textContent = n; $("savedCount").dataset.count = n; }
 
+// Saved journeys as small tickets: codes, date, times, fare; open or remove.
 function renderSaved() {
+  const list = saved(), today = isoDate(new Date());
+  const head = '<div class="sv-head"><span>Saved journeys' + (list.length ? ' <b>' + list.length + '</b>' : '') + '</span>' + (list.length ? '<button type="button" class="sv-clear" data-sv-clear>Clear all</button>' : '') + '</div>';
+  if (!list.length) {
+    $("savedPanel").innerHTML = head + '<div class="sv-empty"><span class="sv-empty-icon" aria-hidden="true">♡</span><b>No saved journeys yet</b><span>Tap the heart on any journey to keep it here for later.</span></div>';
+    return;
+  }
+  $("savedPanel").innerHTML = head + '<ul class="sv-list">' + list.map((x, i) => {
+    const r = x.route || {}, past = x.date < today;
+    const day = new Date(x.date + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+    const times = r.depart && r.arrive ? esc(r.depart.time) + ' → ' + esc(r.arrive.time) + (r.arrive.dayOffset ? '<sup>+' + r.arrive.dayOffset + 'd</sup>' : '') : '';
+    return '<li class="sv-item' + (past ? ' past' : '') + '">' +
+      '<button type="button" class="sv-open" data-load="' + i + '" aria-label="Open ' + esc(x.from) + ' to ' + esc(x.to) + ' on ' + day + '">' +
+        '<span class="sv-codes">' + esc(x.fromCode || "") + '<i></i>' + esc(x.toCode || "") + (r.changes != null ? '<em>' + (r.changes ? r.changes + ' change' + (r.changes > 1 ? 's' : '') : 'Direct') + '</em>' : '') + '</span>' +
+        '<span class="sv-names">' + esc(x.from) + ' → ' + esc(x.to) + '</span>' +
+        '<span class="sv-meta"><span class="sv-date">' + day + (past ? ' · Past' : '') + '</span>' + (times ? '<span>' + times + '</span>' : '') +
+          (r.durationText ? '<span>' + esc(r.durationText) + '</span>' : '') + '</span>' +
+      '</button>' +
+      '<div class="sv-side">' + (r.fareEstimate ? '<b>₹' + r.fareEstimate + '</b>' : '') +
+        '<button type="button" class="sv-del" data-del="' + i + '" aria-label="Remove this journey" title="Remove">×</button></div></li>';
+  }).join("") + '</ul>';
+}
+$("savedPanel").addEventListener("click", (e) => {
   const list = saved();
-  $("savedPanel").innerHTML = list.length
-    ? '<p>Saved journeys</p>' + list.map((x, i) => '<div class="saved-item"><span>' + esc(x.from) + ' → ' + esc(x.to) + ' · ' + esc(x.date) + '</span><button type="button" class="clear-btn" data-load="' + i + '">Load</button></div>').join("")
-    : '<p>Saved journeys</p><span class="saved-empty">Tap ♡ on any journey to keep it here.</span>';
-  document.querySelectorAll("[data-load]").forEach((b) => b.onclick = () => {
-    const x = list[Number(b.dataset.load)]; $("from").value = x.fromCode ? stationLabel(x.fromCode) : $("from").value;
-    $("to").value = x.toCode ? stationLabel(x.toCode) : $("to").value; $("date").value = x.date; $("search").requestSubmit();
+  const del = e.target.closest("[data-del]"), open = e.target.closest("[data-load]"), clear = e.target.closest("[data-sv-clear]");
+  if (clear) { storeSaved([]); updateSavedCount(); renderSaved(); syncSaveButtons(); return; }
+  if (del) { list.splice(Number(del.dataset.del), 1); storeSaved(list); updateSavedCount(); renderSaved(); syncSaveButtons(); return; }
+  if (open) {
+    const x = list[Number(open.dataset.load)];
+    if (x.fromCode) $("from").value = stationLabel(x.fromCode);
+    if (x.toCode) $("to").value = stationLabel(x.toCode);
+    $("date").value = x.date; renderQuickDates();
+    pendingJourney = x.route ? x.route.rank : null;
+    $("savedPanel").hidden = true; $("savedBtn").setAttribute("aria-expanded", "false");
+    $("search").requestSubmit();
+  }
+});
+// Keep the hearts on the result cards in step with the saved list.
+function syncSaveButtons() {
+  if (!lastData) return;
+  const keys = saved().map((x) => x.key);
+  document.querySelectorAll("[data-save]").forEach((b) => {
+    const on = keys.includes(lastData.from + '-' + lastData.to + '-' + lastData.date + '-' + b.dataset.save);
+    b.classList.toggle("saved", on); b.textContent = on ? "♥" : "♡"; b.setAttribute("aria-pressed", on);
   });
 }
 
